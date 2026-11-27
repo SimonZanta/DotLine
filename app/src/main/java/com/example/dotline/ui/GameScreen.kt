@@ -1,0 +1,367 @@
+package com.example.dotline.ui
+
+import android.content.SharedPreferences
+import android.os.SystemClock
+import android.util.Log
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.draw.blur
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.example.dotline.BuildConfig
+import com.example.dotline.game.History
+import com.example.dotline.game.HistoryEntry
+import com.example.dotline.game.LevelGenerator
+import com.example.dotline.game.Progress
+import com.example.dotline.game.Puzzle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlin.random.Random
+
+enum class Screen { Game, History, Share, Scan }
+
+@Composable
+fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
+    var levelNumber by remember { mutableIntStateOf(prefs.getInt("level", 1)) }
+    var puzzle by remember { mutableStateOf(Puzzle(prefs.getInt("size", 5), random.nextLong())) }
+    var loads by remember { mutableIntStateOf(0) }
+    var progress by remember { mutableStateOf<Progress?>(null) }
+    var history by remember { mutableStateOf(History.decode(prefs.getString("history", "") ?: "")) }
+    var screen by remember { mutableStateOf(Screen.Game) }
+    var sharing by remember { mutableStateOf(puzzle) }
+    var shareBackTo by remember { mutableStateOf(Screen.Game) }
+    var elapsed by remember { mutableLongStateOf(0L) }
+    var hints by remember { mutableIntStateOf(0) }
+    val haptics = LocalHapticFeedback.current
+    val solved = progress?.isSolved == true
+    val shownTime = elapsed + hints * 1_000L
+    val baseColor = Palette.PathColors[(levelNumber - 1) % Palette.PathColors.size]
+    val pathColor by animateColorAsState(if (solved) Palette.Success else baseColor, tween(600), label = "path")
+
+    LaunchedEffect(puzzle, loads) {
+        progress = null
+        val level = withContext(Dispatchers.Default) { LevelGenerator.generate(puzzle.size, Random(puzzle.seed)) }
+        if (BuildConfig.DEBUG) Log.d("Dotline", "puzzle=${puzzle.code} solution=${level.solution.joinToString(",")}")
+        progress = Progress(level)
+        elapsed = 0
+        hints = 0
+    }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    LaunchedEffect(progress?.level, solved, screen) {
+        if (progress == null || solved || screen != Screen.Game) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val startedAt = SystemClock.elapsedRealtime() - elapsed
+            while (true) {
+                delay(250)
+                elapsed = SystemClock.elapsedRealtime() - startedAt
+            }
+        }
+    }
+
+    LaunchedEffect(solved) {
+        if (!solved) return@LaunchedEffect
+        history = history + HistoryEntry(System.currentTimeMillis(), puzzle.size, puzzle.seed, shownTime, hints)
+        prefs.edit().putString("history", History.encode(history)).apply()
+    }
+
+    fun load(next: Puzzle) {
+        puzzle = next
+        loads++
+        prefs.edit().putInt("size", next.size).apply()
+    }
+
+    fun update(next: Progress) {
+        val before = progress ?: return
+        if (before.isSolved) return
+        if (next.path.size > before.path.size) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (next.isSolved) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        progress = next
+    }
+
+    fun share(target: Puzzle, from: Screen) {
+        sharing = target
+        shareBackTo = from
+        screen = Screen.Share
+    }
+
+    BackHandler(enabled = screen != Screen.Game) { screen = if (screen == Screen.Share) shareBackTo else Screen.Game }
+
+    when (screen) {
+        Screen.History -> {
+            HistoryScreen(
+                entries = history,
+                onReplay = { entry ->
+                    load(Puzzle(entry.size, entry.seed))
+                    screen = Screen.Game
+                },
+                onShare = { entry -> share(Puzzle(entry.size, entry.seed), Screen.History) },
+                onBack = { screen = Screen.Game },
+            )
+            return
+        }
+        Screen.Share -> {
+            ShareScreen(sharing, onBack = { screen = shareBackTo })
+            return
+        }
+        Screen.Scan -> {
+            ScanScreen(
+                onScanned = { scanned ->
+                    load(scanned)
+                    screen = Screen.Game
+                },
+                onBack = { screen = Screen.Game },
+            )
+            return
+        }
+        Screen.Game -> Unit
+    }
+
+    val blur by animateDpAsState(if (solved) 14.dp else 0.dp, tween(400), label = "blur")
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Background)
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .blur(blur)
+                .safeDrawingPadding()
+                .padding(horizontal = 20.dp)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Dotline", color = Palette.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text("Level $levelNumber", color = Palette.Muted, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                }
+                Text(
+                    formatTime(shownTime),
+                    color = Palette.Ink,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .shadow(6.dp, RoundedCornerShape(50), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
+                        .clip(RoundedCornerShape(50))
+                        .background(Palette.Surface)
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                for (option in Puzzle.sizes) {
+                    val selected = option == puzzle.size
+                    Text(
+                        "$option×$option",
+                        color = if (selected) Color.White else Palette.Ink,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) Palette.Ink else Palette.Chip)
+                            .selectable(selected = selected) {
+                                load(Puzzle(option, random.nextLong()))
+                            }
+                            .padding(horizontal = 18.dp, vertical = 8.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+
+            val current = progress
+            if (current == null) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = baseColor, modifier = Modifier.size(36.dp))
+                }
+            } else {
+                Board(
+                    progress = current,
+                    pathColor = pathColor,
+                    onPress = { cell -> progress?.let { update(it.press(cell)) } },
+                    onDrag = { cell -> progress?.let { update(it.dragTo(cell)) } },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton("Undo", enabled = !solved, icon = Icons.AutoMirrored.Rounded.Undo) { progress?.let { update(it.undo()) } }
+                PillButton("Clear", enabled = !solved, icon = Icons.Rounded.Delete) { progress?.let { update(it.clear()) } }
+                PillButton("Hint", enabled = !solved && current != null, icon = Icons.Rounded.Lightbulb) {
+                    progress?.let {
+                        hints++
+                        update(it.hint())
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton("New", enabled = true, icon = Icons.Rounded.Add) { load(Puzzle(puzzle.size, random.nextLong())) }
+                PillButton("History", enabled = true, icon = Icons.Rounded.History) { screen = Screen.History }
+                PillButton("Share", enabled = current != null, icon = Icons.Rounded.Share) { share(puzzle, Screen.Game) }
+                PillButton("Scan", enabled = true, icon = Icons.Rounded.QrCodeScanner) { screen = Screen.Scan }
+            }
+
+            Spacer(Modifier.height(24.dp))
+            if (!solved) {
+                Text(
+                    "Connect the dots in order and fill every cell",
+                    color = Palette.Muted,
+                    fontSize = 15.sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+
+        AnimatedVisibility(solved, enter = fadeIn(tween(300)), exit = fadeOut(tween(200))) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Palette.Ink.copy(alpha = 0.18f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .padding(horizontal = 28.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .animateEnterExit(enter = scaleIn(tween(300), initialScale = 0.9f))
+                        .shadow(24.dp, RoundedCornerShape(32.dp), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
+                        .clip(RoundedCornerShape(32.dp))
+                        .background(Palette.Surface)
+                        .padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("Solved!", color = Palette.Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text(formatTime(shownTime), color = Palette.Ink, fontSize = 44.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${puzzle.size}×${puzzle.size}${hintsLabel(hints)}", color = Palette.Muted, fontSize = 16.sp)
+                    Spacer(Modifier.height(24.dp))
+                    Text(
+                        "Next level",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(50))
+                            .background(Palette.Ink)
+                            .clickable {
+                                levelNumber++
+                                prefs.edit().putInt("level", levelNumber).apply()
+                                load(Puzzle(puzzle.size, random.nextLong()))
+                            }
+                            .padding(vertical = 16.dp),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            PillButton("Replay", enabled = true, icon = Icons.Rounded.Refresh) { load(puzzle) }
+                        }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            PillButton("Share", enabled = true, icon = Icons.Rounded.Share) { share(puzzle, Screen.Game) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PillButton(label: String, enabled: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
+    val color = if (enabled) Palette.Ink else Palette.Muted
+    Row(
+        Modifier
+            .shadow(6.dp, RoundedCornerShape(50), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
+            .clip(RoundedCornerShape(50))
+            .background(Palette.Surface)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = if (icon != null) 13.dp else 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(22.dp))
+        } else {
+            Text(label, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+fun formatTime(ms: Long): String {
+    val seconds = ms / 1000
+    return "%d:%02d".format(seconds / 60, seconds % 60)
+}
+
+fun hintsLabel(hints: Int): String = when (hints) {
+    0 -> ""
+    1 -> " · 1 hint"
+    else -> " · $hints hints"
+}
