@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -123,13 +124,13 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
         if (!solved) return@LaunchedEffect
         val level = progress!!.level
         history = history + HistoryEntry(System.currentTimeMillis(), puzzle.size, puzzle.seed, shownTime, hints, level.numbers, level.walls)
-        prefs.edit().putString("history", History.encode(history)).apply()
+        prefs.edit { putString("history", History.encode(history)) }
     }
 
     fun load(next: Puzzle) {
         puzzle = next
         loads++
-        prefs.edit().putInt("size", next.size).apply()
+        prefs.edit { putInt("size", next.size) }
     }
 
     fun update(next: Progress) {
@@ -159,11 +160,11 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                 onShare = { entry -> share(Puzzle(entry.size, entry.seed), Screen.History) },
                 onDelete = { entry ->
                     history = history.filter { it != entry }
-                    prefs.edit().putString("history", History.encode(history)).apply()
+                    prefs.edit { putString("history", History.encode(history)) }
                 },
                 onRestore = { entry ->
                     history = (history + entry).sortedBy { it.finishedAt }
-                    prefs.edit().putString("history", History.encode(history)).apply()
+                    prefs.edit { putString("history", History.encode(history)) }
                 },
                 onBack = { screen = Screen.Game },
             )
@@ -324,7 +325,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                             .background(Palette.Ink)
                             .clickable {
                                 levelNumber++
-                                prefs.edit().putInt("level", levelNumber).apply()
+                                prefs.edit { putInt("level", levelNumber) }
                                 load(Puzzle(puzzle.size, random.nextLong()))
                             }
                             .padding(vertical = 16.dp),

@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,7 +64,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun HistoryScreen(
@@ -76,8 +76,9 @@ fun HistoryScreen(
 ) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
-    val dayFormat = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.getDefault())
-    val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+    val locale = LocalConfiguration.current.locales[0]
+    val dayFormat = DateTimeFormatter.ofPattern("EEEE d MMM", locale)
+    val timeFormat = DateTimeFormatter.ofPattern("HH:mm", locale)
     var preview by remember { mutableStateOf<HistoryEntry?>(null) }
     var removed by remember { mutableStateOf<HistoryEntry?>(null) }
     LaunchedEffect(removed) {
@@ -139,6 +140,9 @@ fun HistoryScreen(
                             },
                             positionalThreshold = { totalDistance -> totalDistance / 2 },
                         )
+                        LaunchedEffect(Unit) {
+                            if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                        }
                         SwipeToDismissBox(
                             state = dismissState,
                             modifier = Modifier
