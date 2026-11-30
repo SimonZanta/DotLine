@@ -12,10 +12,25 @@ object LevelGenerator {
         val walls = mutableSetOf<Pair<Int, Int>>()
         if (random.nextBoolean()) {
             val pathEdges = path.zipWithNext().map { (a, b) -> Pair(minOf(a, b), maxOf(a, b)) }.toSet()
-            val freeEdges = (0 until size * size).flatMap { a ->
-                Level.neighbors(a, size).filter { it > a }.map { Pair(a, it) }
-            }.filter { it !in pathEdges }
-            walls.addAll(freeEdges.shuffled(random).take(size + random.nextInt(size)))
+            val target = size + random.nextInt(size)
+            var attempts = 0
+            while (walls.size < target && attempts < 50) {
+                attempts++
+                var row = random.nextInt(1, size)
+                var col = random.nextInt(1, size)
+                val chain = mutableListOf<Pair<Int, Int>>()
+                repeat(random.nextInt(1, 5)) {
+                    for ((dr, dc) in listOf(0 to 1, 0 to -1, 1 to 0, -1 to 0).shuffled(random)) {
+                        val wall = wallAlongGridLine(row, col, row + dr, col + dc, size) ?: continue
+                        if (wall in pathEdges || wall in walls || wall in chain) continue
+                        chain.add(wall)
+                        row += dr
+                        col += dc
+                        break
+                    }
+                }
+                walls.addAll(chain)
+            }
         }
         val checkpoints = sortedSetOf(0, last)
         for (index in 0 until last step size) checkpoints.add(index)
@@ -50,6 +65,18 @@ object LevelGenerator {
             }
             checkpoints.add(bestIndexes.random(random))
         }
+    }
+
+    // Grid line between two neighbouring corners (corner rows/cols go 0..size), as the pair of cells it separates.
+    private fun wallAlongGridLine(row1: Int, col1: Int, row2: Int, col2: Int, size: Int): Pair<Int, Int>? {
+        if (row1 == row2) {
+            val col = minOf(col1, col2)
+            if (row1 !in 1 until size || col !in 0 until size) return null
+            return Pair((row1 - 1) * size + col, row1 * size + col)
+        }
+        val row = minOf(row1, row2)
+        if (col1 !in 1 until size || row !in 0 until size) return null
+        return Pair(row * size + col1 - 1, row * size + col1)
     }
 
     fun randomHamiltonianPath(size: Int, random: Random): List<Int> {

@@ -122,4 +122,27 @@ class LevelGeneratorTest {
         }
     }
 
+
+    @Test
+    fun wallsComeAsSingleBlocksAndAsConnectedLines() {
+        val walled = List(40) { LevelGenerator.generate(7, Random(it)) }.filter { it.walls.isNotEmpty() }
+        var single = 0
+        var connected = 0
+        for (level in walled) {
+            val corners = level.walls.map { (a, b) ->
+                if (b - a == 1) {
+                    setOf(level.row(a) to level.col(b), level.row(a) + 1 to level.col(b))
+                } else {
+                    setOf(level.row(b) to level.col(a), level.row(b) to level.col(a) + 1)
+                }
+            }
+            for ((i, wallCorners) in corners.withIndex()) {
+                val touchesAnotherWall = corners.withIndex().any { (j, other) -> j != i && (wallCorners intersect other).isNotEmpty() }
+                if (touchesAnotherWall) connected++ else single++
+            }
+        }
+
+        assertTrue(single > 0)
+        assertTrue(connected > 0)
+    }
 }

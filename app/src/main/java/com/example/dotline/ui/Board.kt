@@ -41,48 +41,52 @@ fun Board(
     onPress: (Int) -> Unit,
     onDrag: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    interactive: Boolean = true,
 ) {
     val level = progress.level
     val n = level.size
     val textMeasurer = rememberTextMeasurer()
     val currentOnPress by rememberUpdatedState(onPress)
     val currentOnDrag by rememberUpdatedState(onDrag)
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(if (interactive) 28.dp else 12.dp)
+    val canvasModifier = if (!interactive) {
+        Modifier.fillMaxSize()
+    } else {
+        Modifier
+            .fillMaxSize()
+            .testTag("board")
+            .semantics { contentDescription = "$n×$n board" }
+            .pointerInput(level) {
+                fun cellAt(offset: Offset): Int? {
+                    val cellSize = size.width.toFloat() / n
+                    val col = (offset.x / cellSize).toInt()
+                    val row = (offset.y / cellSize).toInt()
+                    if (offset.x < 0 || offset.y < 0 || col >= n || row >= n) return null
+                    return row * n + col
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    cellAt(down.position)?.let { currentOnPress(it) }
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        cellAt(change.position)?.let { currentOnDrag(it) }
+                        change.consume()
+                    }
+                }
+            }
+    }
 
     Box(
         modifier
             .aspectRatio(1f)
-            .shadow(18.dp, shape, ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
+            .shadow(if (interactive) 18.dp else 4.dp, shape, ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
             .clip(shape)
             .background(Palette.Surface)
-            .padding(10.dp)
+            .padding(if (interactive) 10.dp else 4.dp)
     ) {
-        Canvas(
-            Modifier
-                .fillMaxSize()
-                .testTag("board")
-                .semantics { contentDescription = "$n×$n board" }
-                .pointerInput(level) {
-                    fun cellAt(offset: Offset): Int? {
-                        val cellSize = size.width.toFloat() / n
-                        val col = (offset.x / cellSize).toInt()
-                        val row = (offset.y / cellSize).toInt()
-                        if (offset.x < 0 || offset.y < 0 || col >= n || row >= n) return null
-                        return row * n + col
-                    }
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        cellAt(down.position)?.let { currentOnPress(it) }
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                            cellAt(change.position)?.let { currentOnDrag(it) }
-                            change.consume()
-                        }
-                    }
-                }
-        ) {
+        Canvas(canvasModifier) {
             val cell = size.width / n
             fun center(index: Int) = Offset((index % n + 0.5f) * cell, (index / n + 0.5f) * cell)
 
@@ -102,15 +106,14 @@ fun Board(
             }
 
             for ((a, b) in level.walls) {
-                val wallInset = cell * 0.1f
                 if (b - a == 1) {
                     val x = (a % n + 1) * cell
                     val y = (a / n) * cell
-                    drawLine(Palette.Ink, Offset(x, y + wallInset), Offset(x, y + cell - wallInset), cell * 0.09f, StrokeCap.Round)
+                    drawLine(Palette.Ink, Offset(x, y), Offset(x, y + cell), cell * 0.1f, StrokeCap.Round)
                 } else {
                     val x = (a % n) * cell
                     val y = (a / n + 1) * cell
-                    drawLine(Palette.Ink, Offset(x + wallInset, y), Offset(x + cell - wallInset, y), cell * 0.09f, StrokeCap.Round)
+                    drawLine(Palette.Ink, Offset(x, y), Offset(x + cell, y), cell * 0.1f, StrokeCap.Round)
                 }
             }
 
