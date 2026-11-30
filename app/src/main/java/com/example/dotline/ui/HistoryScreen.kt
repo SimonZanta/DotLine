@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -40,7 +38,6 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,19 +54,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dotline.game.HistoryEntry
 import com.example.dotline.game.Level
-import com.example.dotline.game.LevelGenerator
 import com.example.dotline.game.Progress
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.random.Random
-
-private val previewDispatcher = Dispatchers.Default.limitedParallelism(1)
 
 @Composable
 fun HistoryScreen(
@@ -84,7 +75,6 @@ fun HistoryScreen(
     val today = LocalDate.now(zone)
     val dayFormat = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.getDefault())
     val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
-    val levels = remember { mutableStateMapOf<HistoryEntry, Level>() }
     var preview by remember { mutableStateOf<HistoryEntry?>(null) }
     var removed by remember { mutableStateOf<HistoryEntry?>(null) }
     LaunchedEffect(removed) {
@@ -132,12 +122,6 @@ fun HistoryScreen(
                         )
                     }
                     items(dayEntries, key = { it.finishedAt }) { entry ->
-                        LaunchedEffect(entry) {
-                            if (entry !in levels) {
-                                delay(250)
-                                levels[entry] = withContext(previewDispatcher) { LevelGenerator.generate(entry.size, Random(entry.seed)) }
-                            }
-                        }
                         val dismissState = rememberSwipeToDismissBoxState(
                             confirmValueChange = { value ->
                                 if (value == SwipeToDismissBoxValue.EndToStart) {
@@ -191,12 +175,8 @@ fun HistoryScreen(
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                val level = levels[entry]
-                                if (level == null) {
-                                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Chip))
-                                } else {
-                                    Board(Progress(level), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.size(64.dp), interactive = false)
-                                }
+                                val level = remember(entry) { Level(entry.size, entry.numbers, emptyList(), entry.walls) }
+                                Board(Progress(level), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.size(64.dp), interactive = false)
                                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                                     Text(
                                         formatTime(entry.timeMs) + hintsLabel(entry.hints),
@@ -254,13 +234,14 @@ fun HistoryScreen(
 
         AnimatedVisibility(preview != null, enter = fadeIn(tween(200))) {
             val shown = preview
-            if (shown != null) LevelPreview(shown, levels[shown])
+            if (shown != null) LevelPreview(shown)
         }
     }
 }
 
 @Composable
-private fun LevelPreview(entry: HistoryEntry, level: Level?) {
+private fun LevelPreview(entry: HistoryEntry) {
+    val level = remember(entry) { Level(entry.size, entry.numbers, emptyList(), entry.walls) }
     Box(
         Modifier
             .fillMaxSize()
@@ -284,13 +265,7 @@ private fun LevelPreview(entry: HistoryEntry, level: Level?) {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(16.dp))
-            if (level == null) {
-                Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Palette.Muted, modifier = Modifier.size(32.dp))
-                }
-            } else {
-                Board(Progress(level), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.fillMaxWidth())
-            }
+            Board(Progress(level), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.fillMaxWidth())
         }
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.dotline.game.History
 import com.example.dotline.game.Level
 import com.example.dotline.game.LevelGenerator
 import org.junit.Assert.assertEquals
@@ -201,6 +202,9 @@ class GameScreenTest {
 
         tapIcon("History")
         waitForText("History")
+        val saved = History.decode(prefs.getString("history", "")!!).single()
+        assertEquals(level.numbers, saved.numbers)
+        assertEquals(level.walls, saved.walls)
         historyRow().assertExists()
         tapHistoryRow()
         waitForBoard()

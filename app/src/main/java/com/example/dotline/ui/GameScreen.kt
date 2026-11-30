@@ -121,7 +121,8 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
 
     LaunchedEffect(solved) {
         if (!solved) return@LaunchedEffect
-        history = history + HistoryEntry(System.currentTimeMillis(), puzzle.size, puzzle.seed, shownTime, hints)
+        val level = progress!!.level
+        history = history + HistoryEntry(System.currentTimeMillis(), puzzle.size, puzzle.seed, shownTime, hints, level.numbers, level.walls)
         prefs.edit().putString("history", History.encode(history)).apply()
     }
 

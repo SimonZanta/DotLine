@@ -8,8 +8,8 @@ class HistoryTest {
     @Test
     fun entriesReadBackUnchanged() {
         val entries = listOf(
-            HistoryEntry(1_700_000_000_000, 5, 42, 61_000, 0),
-            HistoryEntry(1_700_000_100_000, 8, -7, 125_500, 3),
+            HistoryEntry(1_700_000_000_000, 5, 42, 61_000, 0, mapOf(0 to 1, 7 to 2, 24 to 3), setOf(1 to 2, 3 to 8)),
+            HistoryEntry(1_700_000_100_000, 8, -7, 125_500, 3, mapOf(63 to 1, 9 to 2), emptySet()),
         )
 
         assertEquals(entries, History.decode(History.encode(entries)))
@@ -18,5 +18,10 @@ class HistoryTest {
     @Test
     fun emptyTextIsEmptyHistory() {
         assertEquals(emptyList<HistoryEntry>(), History.decode(""))
+    }
+
+    @Test
+    fun entriesSavedWithoutPuzzleDataAreSkipped() {
+        assertEquals(emptyList<HistoryEntry>(), History.decode("1700000000000,5,42,61000,0"))
     }
 }
