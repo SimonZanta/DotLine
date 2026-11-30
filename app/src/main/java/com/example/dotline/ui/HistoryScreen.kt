@@ -174,16 +174,12 @@ fun HistoryScreen(
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    "${entry.size}×${entry.size}",
-                                    color = Palette.Ink,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(Palette.Chip)
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                )
+                                val level = levels[entry]
+                                if (level == null) {
+                                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Chip))
+                                } else {
+                                    Board(Progress(level), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.size(64.dp), interactive = false)
+                                }
                                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                                     Text(
                                         formatTime(entry.timeMs) + hintsLabel(entry.hints),
@@ -192,18 +188,11 @@ fun HistoryScreen(
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
-                                        Instant.ofEpochMilli(entry.finishedAt).atZone(zone).format(timeFormat),
+                                        Instant.ofEpochMilli(entry.finishedAt).atZone(zone).format(timeFormat) + " · ${entry.size}×${entry.size}",
                                         color = Palette.Muted,
                                         fontSize = 13.sp,
                                     )
                                 }
-                                val level = levels[entry]
-                                if (level == null) {
-                                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Chip))
-                                } else {
-                                    Board(Progress(level), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.size(64.dp), interactive = false)
-                                }
-                                Spacer(Modifier.size(12.dp))
                                 PillButton("Share", enabled = true, icon = Icons.Rounded.Share) { onShare(entry) }
                             }
                         }

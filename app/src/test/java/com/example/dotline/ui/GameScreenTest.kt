@@ -60,6 +60,13 @@ class GameScreenTest {
         repeat(5) { rule.mainClock.advanceTimeByFrame() }
     }
 
+    private fun historyRow() = rule.onNodeWithText("· 5×5", substring = true)
+
+    private fun tapHistoryRow() {
+        historyRow().performClick()
+        repeat(5) { rule.mainClock.advanceTimeByFrame() }
+    }
+
     private fun tapIcon(label: String) {
         rule.onNodeWithContentDescription(label).performClick()
         repeat(5) { rule.mainClock.advanceTimeByFrame() }
@@ -193,8 +200,8 @@ class GameScreenTest {
 
         tapIcon("History")
         waitForText("History")
-        rule.onNodeWithText("5×5").assertExists()
-        tap("5×5")
+        historyRow().assertExists()
+        tapHistoryRow()
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithText("Solved!").assertDoesNotExist()
@@ -228,7 +235,7 @@ class GameScreenTest {
         tapIcon("History")
         waitForText("History")
 
-        tap("5×5")
+        tapHistoryRow()
         waitForBoard(5)
 
         rule.onNodeWithText("5×5").assertIsSelected()
@@ -248,7 +255,7 @@ class GameScreenTest {
         waitForBoard(7)
         tapIcon("History")
         waitForText("History")
-        tap("5×5")
+        tapHistoryRow()
         waitForBoard(5)
 
         tapIcon("New")
@@ -310,7 +317,7 @@ class GameScreenTest {
         tapIcon("History")
         waitForText("History")
 
-        rule.onNodeWithText("5×5").performTouchInput { down(center) }
+        historyRow().performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(400)
         rule.onAllNodesWithText("5×5 · ", substring = true).assertCountEquals(0)
         rule.mainClock.advanceTimeBy(200)
@@ -319,7 +326,7 @@ class GameScreenTest {
         }
         rule.onNodeWithText("5×5 · ", substring = true).assertExists()
         waitForBoard()
-        rule.onNodeWithText("5×5").performTouchInput { up() }
+        historyRow().performTouchInput { up() }
 
         rule.waitUntil(5_000) {
             rule.mainClock.advanceTimeByFrame()
@@ -377,7 +384,7 @@ class GameScreenTest {
         tapIcon("History")
         waitForText("Today")
 
-        rule.onNodeWithText("5×5").performTouchInput { swipeLeft() }
+        historyRow().performTouchInput { swipeLeft() }
         rule.mainClock.advanceTimeBy(1_000)
 
         waitForText("No solved puzzles yet")
