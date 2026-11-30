@@ -190,7 +190,15 @@ fun HistoryScreen(
                                         fontSize = 13.sp,
                                     )
                                 }
-                                PillButton("Share", enabled = true, icon = Icons.Rounded.Share) { onShare(entry) }
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Palette.Chip)
+                                        .clickable { onShare(entry) }
+                                        .padding(14.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Share, contentDescription = "Share", tint = Palette.Ink, modifier = Modifier.size(24.dp))
+                                }
                             }
                         }
                     }
