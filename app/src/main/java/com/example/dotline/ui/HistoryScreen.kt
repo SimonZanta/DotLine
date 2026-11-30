@@ -4,6 +4,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -15,7 +18,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,16 +30,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,24 +51,19 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dotline.game.HistoryEntry
 import com.example.dotline.game.Level
-import com.example.dotline.game.LevelGenerator
 import com.example.dotline.game.Progress
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
-import kotlin.random.Random
-
-private val previewDispatcher = Dispatchers.Default.limitedParallelism(1)
 
 @Composable
 fun HistoryScreen(
@@ -74,14 +71,22 @@ fun HistoryScreen(
     onReplay: (HistoryEntry) -> Unit,
     onShare: (HistoryEntry) -> Unit,
     onDelete: (HistoryEntry) -> Unit,
+    onRestore: (HistoryEntry) -> Unit,
     onBack: () -> Unit,
 ) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
-    val dayFormat = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.getDefault())
-    val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
-    val levels = remember { mutableStateMapOf<HistoryEntry, Level>() }
+    val locale = LocalConfiguration.current.locales[0]
+    val dayFormat = DateTimeFormatter.ofPattern("EEEE d MMM", locale)
+    val timeFormat = DateTimeFormatter.ofPattern("HH:mm", locale)
     var preview by remember { mutableStateOf<HistoryEntry?>(null) }
+    var removed by remember { mutableStateOf<HistoryEntry?>(null) }
+    LaunchedEffect(removed) {
+        if (removed != null) {
+            delay(4_000)
+            removed = null
+        }
+    }
     val blur by animateDpAsState(if (preview != null) 14.dp else 0.dp, tween(300), label = "blur")
     val days = entries.reversed().groupBy { Instant.ofEpochMilli(it.finishedAt).atZone(zone).toLocalDate() }
 
@@ -115,24 +120,34 @@ fun HistoryScreen(
                             color = Palette.Muted,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 12.dp, start = 4.dp),
+                            modifier = Modifier
+                                .animateItem(fadeInSpec = tween(600), placementSpec = tween(500), fadeOutSpec = tween(500))
+                                .padding(top = 12.dp, start = 4.dp),
                         )
                     }
                     items(dayEntries, key = { it.finishedAt }) { entry ->
-                        LaunchedEffect(entry) {
-                            if (entry !in levels) {
-                                delay(250)
-                                levels[entry] = withContext(previewDispatcher) { LevelGenerator.generate(entry.size, Random(entry.seed)) }
-                            }
-                        }
-                        val dismissState = rememberSwipeToDismissBoxState(
+                        var rowWidth by remember { mutableIntStateOf(0) }
+                        lateinit var dismissState: SwipeToDismissBoxState
+                        dismissState = rememberSwipeToDismissBoxState(
                             confirmValueChange = { value ->
-                                if (value == SwipeToDismissBoxValue.EndToStart) onDelete(entry)
-                                value == SwipeToDismissBoxValue.EndToStart
+                                val pastHalf = Math.abs(dismissState.requireOffset()) >= rowWidth / 2f
+                                val remove = value == SwipeToDismissBoxValue.EndToStart && pastHalf
+                                if (remove) {
+                                    onDelete(entry)
+                                    removed = entry
+                                }
+                                remove || value == SwipeToDismissBoxValue.Settled
                             },
+                            positionalThreshold = { totalDistance -> totalDistance / 2 },
                         )
+                        LaunchedEffect(Unit) {
+                            if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                        }
                         SwipeToDismissBox(
                             state = dismissState,
+                            modifier = Modifier
+                                .animateItem(fadeInSpec = tween(600), placementSpec = tween(500), fadeOutSpec = tween(500))
+                                .onSizeChanged { rowWidth = it.width },
                             enableDismissFromStartToEnd = false,
                             backgroundContent = {
                                 Box(
@@ -174,16 +189,8 @@ fun HistoryScreen(
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    "${entry.size}×${entry.size}",
-                                    color = Palette.Ink,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(Palette.Chip)
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                )
+                                val level = remember(entry) { Level(entry.size, entry.numbers, emptyList(), entry.walls) }
+                                Board(Progress(level), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.size(64.dp), interactive = false)
                                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                                     Text(
                                         formatTime(entry.timeMs) + hintsLabel(entry.hints),
@@ -192,19 +199,20 @@ fun HistoryScreen(
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
-                                        Instant.ofEpochMilli(entry.finishedAt).atZone(zone).format(timeFormat),
+                                        Instant.ofEpochMilli(entry.finishedAt).atZone(zone).format(timeFormat) + " · ${entry.size}×${entry.size}",
                                         color = Palette.Muted,
                                         fontSize = 13.sp,
                                     )
                                 }
-                                val level = levels[entry]
-                                if (level == null) {
-                                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Chip))
-                                } else {
-                                    Board(Progress(level), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.size(64.dp), interactive = false)
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Palette.Chip)
+                                        .clickable { onShare(entry) }
+                                        .padding(14.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Share, contentDescription = "Share", tint = Palette.Ink, modifier = Modifier.size(24.dp))
                                 }
-                                Spacer(Modifier.size(12.dp))
-                                PillButton("Share", enabled = true, icon = Icons.Rounded.Share) { onShare(entry) }
                             }
                         }
                     }
@@ -212,15 +220,50 @@ fun HistoryScreen(
             }
         }
 
+        AnimatedVisibility(
+            removed != null,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(tween(200)) + slideInVertically { it },
+            exit = fadeOut(tween(200)) + slideOutVertically { it },
+        ) {
+            Row(
+                Modifier
+                    .safeDrawingPadding()
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .fillMaxWidth()
+                    .shadow(12.dp, RoundedCornerShape(50), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
+                    .clip(RoundedCornerShape(50))
+                    .background(Palette.Ink)
+                    .padding(start = 24.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Puzzle removed", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(
+                    "Undo",
+                    color = Palette.PathColors[0],
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable {
+                            removed?.let(onRestore)
+                            removed = null
+                        }
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                )
+            }
+        }
+
         AnimatedVisibility(preview != null, enter = fadeIn(tween(200))) {
             val shown = preview
-            if (shown != null) LevelPreview(shown, levels[shown])
+            if (shown != null) LevelPreview(shown)
         }
     }
 }
 
 @Composable
-private fun LevelPreview(entry: HistoryEntry, level: Level?) {
+private fun LevelPreview(entry: HistoryEntry) {
+    val level = remember(entry) { Level(entry.size, entry.numbers, emptyList(), entry.walls) }
     Box(
         Modifier
             .fillMaxSize()
@@ -244,13 +287,7 @@ private fun LevelPreview(entry: HistoryEntry, level: Level?) {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(16.dp))
-            if (level == null) {
-                Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Palette.Muted, modifier = Modifier.size(32.dp))
-                }
-            } else {
-                Board(Progress(level), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.fillMaxWidth())
-            }
+            Board(Progress(level), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.fillMaxWidth())
         }
     }
 }

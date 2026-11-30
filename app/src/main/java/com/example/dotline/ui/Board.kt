@@ -81,7 +81,7 @@ fun Board(
     Box(
         modifier
             .aspectRatio(1f)
-            .shadow(if (interactive) 18.dp else 4.dp, shape, ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
+            .shadow(if (interactive) 18.dp else 0.dp, shape, ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
             .clip(shape)
             .background(Palette.Surface)
             .padding(if (interactive) 10.dp else 4.dp)
