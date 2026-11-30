@@ -1,71 +1,90 @@
 package com.example.dotline.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import com.example.dotline.game.Level
-import com.example.dotline.game.LevelGenerator
-import com.example.dotline.game.Progress
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlin.random.Random
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dotline.game.HistoryEntry
-import java.text.SimpleDateFormat
-import java.util.Date
+import com.example.dotline.game.Level
+import com.example.dotline.game.LevelGenerator
+import com.example.dotline.game.Progress
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.random.Random
+
+private val previewDispatcher = Dispatchers.Default.limitedParallelism(1)
 
 @Composable
 fun HistoryScreen(
     entries: List<HistoryEntry>,
     onReplay: (HistoryEntry) -> Unit,
     onShare: (HistoryEntry) -> Unit,
+    onDelete: (HistoryEntry) -> Unit,
     onBack: () -> Unit,
 ) {
-    val dateFormat = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault())
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val dayFormat = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.getDefault())
+    val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+    val levels = remember { mutableStateMapOf<HistoryEntry, Level>() }
     var preview by remember { mutableStateOf<HistoryEntry?>(null) }
     val blur by animateDpAsState(if (preview != null) 14.dp else 0.dp, tween(300), label = "blur")
+    val days = entries.reversed().groupBy { Instant.ofEpochMilli(it.finishedAt).atZone(zone).toLocalDate() }
+
     Box(Modifier.fillMaxSize().background(Palette.Background)) {
         Column(
             Modifier
@@ -79,60 +98,114 @@ fun HistoryScreen(
                 Text("History", color = Palette.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 PillButton("Back", enabled = true, onClick = onBack)
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(12.dp))
             if (entries.isEmpty()) {
                 Text("No solved puzzles yet", color = Palette.Muted, fontSize = 16.sp)
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(entries.reversed()) { entry ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .shadow(8.dp, RoundedCornerShape(22.dp), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(Palette.Surface)
-                            .pointerInput(entry) {
-                                awaitEachGesture {
-                                    awaitFirstDown(requireUnconsumed = false)
-                                    val endedBeforeHold = withTimeoutOrNull(500) {
-                                        waitForUpOrCancellation()
-                                        true
-                                    }
-                                    if (endedBeforeHold == null) {
-                                        preview = entry
-                                        do {
-                                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                                            event.changes.forEach { it.consume() }
-                                        } while (event.changes.any { it.pressed })
-                                        preview = null
-                                    }
-                                }
-                            }
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                for ((day, dayEntries) in days) {
+                    item(key = "day-$day") {
+                        val label = when (day) {
+                            today -> "Today"
+                            today.minusDays(1) -> "Yesterday"
+                            else -> day.format(dayFormat)
+                        }
                         Text(
-                            "${entry.size}×${entry.size}",
-                            color = Palette.Ink,
+                            label,
+                            color = Palette.Muted,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Palette.Chip)
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(top = 12.dp, start = 4.dp),
                         )
-                        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                            Text(
-                                formatTime(entry.timeMs) + hintsLabel(entry.hints),
-                                color = Palette.Ink,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(dateFormat.format(Date(entry.finishedAt)), color = Palette.Muted, fontSize = 13.sp)
+                    }
+                    items(dayEntries, key = { it.finishedAt }) { entry ->
+                        LaunchedEffect(entry) {
+                            if (entry !in levels) {
+                                delay(250)
+                                levels[entry] = withContext(previewDispatcher) { LevelGenerator.generate(entry.size, Random(entry.seed)) }
+                            }
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
-                            PillButton("Replay", enabled = true, icon = Icons.Rounded.Refresh) { onReplay(entry) }
-                            PillButton("Share", enabled = true, icon = Icons.Rounded.Share) { onShare(entry) }
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { value ->
+                                if (value == SwipeToDismissBoxValue.EndToStart) onDelete(entry)
+                                value == SwipeToDismissBoxValue.EndToStart
+                            },
+                        )
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            enableDismissFromStartToEnd = false,
+                            backgroundContent = {
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(Palette.Delete)
+                                        .padding(horizontal = 24.dp),
+                                    contentAlignment = Alignment.CenterEnd,
+                                ) {
+                                    Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = Color.White, modifier = Modifier.size(26.dp))
+                                }
+                            },
+                        ) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .shadow(8.dp, RoundedCornerShape(22.dp), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(Palette.Surface)
+                                    .pointerInput(entry) {
+                                        awaitEachGesture {
+                                            awaitFirstDown(requireUnconsumed = false)
+                                            val endedBeforeHold = withTimeoutOrNull(500) {
+                                                waitForUpOrCancellation()
+                                                true
+                                            }
+                                            if (endedBeforeHold == null) {
+                                                preview = entry
+                                                do {
+                                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                    event.changes.forEach { it.consume() }
+                                                } while (event.changes.any { it.pressed })
+                                                preview = null
+                                            }
+                                        }
+                                    }
+                                    .clickable { onReplay(entry) }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "${entry.size}×${entry.size}",
+                                    color = Palette.Ink,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Palette.Chip)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                                    Text(
+                                        formatTime(entry.timeMs) + hintsLabel(entry.hints),
+                                        color = Palette.Ink,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        Instant.ofEpochMilli(entry.finishedAt).atZone(zone).format(timeFormat),
+                                        color = Palette.Muted,
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                                val level = levels[entry]
+                                if (level == null) {
+                                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Chip))
+                                } else {
+                                    Board(Progress(level), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.size(64.dp), interactive = false)
+                                }
+                                Spacer(Modifier.size(12.dp))
+                                PillButton("Share", enabled = true, icon = Icons.Rounded.Share) { onShare(entry) }
+                            }
                         }
                     }
                 }
@@ -141,16 +214,13 @@ fun HistoryScreen(
 
         AnimatedVisibility(preview != null, enter = fadeIn(tween(200))) {
             val shown = preview
-            if (shown != null) LevelPreview(shown)
+            if (shown != null) LevelPreview(shown, levels[shown])
         }
     }
 }
 
 @Composable
-private fun LevelPreview(entry: HistoryEntry) {
-    val level by produceState<Level?>(null, entry) {
-        value = withContext(Dispatchers.Default) { LevelGenerator.generate(entry.size, Random(entry.seed)) }
-    }
+private fun LevelPreview(entry: HistoryEntry, level: Level?) {
     Box(
         Modifier
             .fillMaxSize()
@@ -174,13 +244,12 @@ private fun LevelPreview(entry: HistoryEntry) {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(16.dp))
-            val shown = level
-            if (shown == null) {
+            if (level == null) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Palette.Muted, modifier = Modifier.size(32.dp))
                 }
             } else {
-                Board(Progress(shown), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.fillMaxWidth())
+                Board(Progress(level), Palette.PathColors[0], onPress = {}, onDrag = {}, modifier = Modifier.fillMaxWidth())
             }
         }
     }
