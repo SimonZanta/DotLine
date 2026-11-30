@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -432,5 +433,28 @@ class GameScreenTest {
         rule.onAllNodesWithContentDescription("History").onLast().performClick()
 
         waitForText("Today")
+    }
+
+    @Test
+    fun quickShortSwipeDoesNotDeleteAHistoryEntry() {
+        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        drag(level, level.solution)
+        tap("Next level")
+        waitForBoard()
+        rule.mainClock.advanceTimeBy(1_000)
+        tapIcon("History")
+        waitForText("Today")
+        val saved = prefs.getString("history", null)
+
+        historyRow().performTouchInput {
+            swipe(start = centerRight, end = Offset(centerRight.x - width * 0.35f, centerRight.y), durationMillis = 80)
+        }
+        rule.mainClock.advanceTimeBy(1_000)
+
+        historyRow().assertIsDisplayed()
+        rule.onNodeWithText("Undo").assertDoesNotExist()
+        assertEquals(saved, prefs.getString("history", null))
     }
 }
