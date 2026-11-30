@@ -1,4 +1,4 @@
-GRADLE := ./gradlew --console=plain
+GRADLE := ./gradlew --console=plain -q
 ADB ?= adb
 RELEASE_APK := app/build/outputs/apk/release/app-release.apk
 
