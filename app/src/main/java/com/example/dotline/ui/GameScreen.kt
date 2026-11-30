@@ -39,6 +39,8 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -76,6 +78,8 @@ import com.example.dotline.game.Puzzle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.width
+import java.time.LocalDate
 import kotlin.random.Random
 
 enum class Screen { Game, History, Share, Scan }
@@ -92,10 +96,12 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
     var shareBackTo by remember { mutableStateOf(Screen.Game) }
     var elapsed by remember { mutableLongStateOf(0L) }
     var hints by remember { mutableIntStateOf(0) }
+    var started by remember { mutableStateOf(false) }
+    var showTimer by remember { mutableStateOf(prefs.getBoolean("showTimer", false)) }
     val haptics = LocalHapticFeedback.current
     val solved = progress?.isSolved == true
     val shownTime = elapsed + hints * 1_000L
-    val baseColor = Palette.PathColors[(levelNumber - 1) % Palette.PathColors.size]
+    val baseColor = if (puzzle.daily) Palette.Daily else Palette.PathColors[(levelNumber - 1) % Palette.PathColors.size]
     val pathColor by animateColorAsState(if (solved) Palette.Success else baseColor, tween(600), label = "path")
 
     LaunchedEffect(puzzle, loads) {
@@ -105,12 +111,13 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
         progress = Progress(level)
         elapsed = 0
         hints = 0
+        started = false
     }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-    LaunchedEffect(progress?.level, solved, screen) {
-        if (progress == null || solved || screen != Screen.Game) return@LaunchedEffect
+    LaunchedEffect(progress?.level, solved, screen, started) {
+        if (progress == null || solved || screen != Screen.Game || !started) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val startedAt = SystemClock.elapsedRealtime() - elapsed
             while (true) {
@@ -123,7 +130,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
     LaunchedEffect(solved) {
         if (!solved) return@LaunchedEffect
         val level = progress!!.level
-        history = history + HistoryEntry(System.currentTimeMillis(), puzzle.size, puzzle.seed, shownTime, hints, level.numbers, level.walls)
+        history = history + HistoryEntry(System.currentTimeMillis(), puzzle.size, puzzle.seed, shownTime, hints, level.numbers, level.walls, puzzle.daily)
         prefs.edit { putString("history", History.encode(history)) }
     }
 
@@ -138,6 +145,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
         if (before.isSolved) return
         if (next.path.size > before.path.size) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         if (next.isSolved) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (next.path.isNotEmpty()) started = true
         progress = next
     }
 
@@ -154,10 +162,10 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             HistoryScreen(
                 entries = history,
                 onReplay = { entry ->
-                    load(Puzzle(entry.size, entry.seed))
+                    load(Puzzle(entry.size, entry.seed, daily = entry.daily))
                     screen = Screen.Game
                 },
-                onShare = { entry -> share(Puzzle(entry.size, entry.seed), Screen.History) },
+                onShare = { entry -> share(Puzzle(entry.size, entry.seed, friendTimeMs = entry.timeMs), Screen.History) },
                 onDelete = { entry ->
                     history = history.filter { it != entry }
                     prefs.edit { putString("history", History.encode(history)) }
@@ -207,19 +215,38 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Dotline", color = Palette.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    Text("Level $levelNumber", color = Palette.Muted, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        if (puzzle.daily) "Daily puzzle" else "Level $levelNumber",
+                        color = if (puzzle.daily) Palette.Daily else Palette.Muted,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
                 }
-                Text(
-                    formatTime(shownTime),
-                    color = Palette.Ink,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
+                PillButton("Daily", enabled = true, icon = Icons.Rounded.Today) { load(Puzzle.daily(LocalDate.now())) }
+                Spacer(Modifier.width(12.dp))
+                Row(
+                    Modifier
                         .shadow(6.dp, RoundedCornerShape(50), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
                         .clip(RoundedCornerShape(50))
                         .background(Palette.Surface)
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                )
+                        .clickable {
+                            showTimer = !showTimer
+                            prefs.edit { putBoolean("showTimer", showTimer) }
+                        }
+                        .padding(horizontal = 18.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Schedule, contentDescription = "Timer", tint = Palette.Ink, modifier = Modifier.size(28.dp))
+                    AnimatedVisibility(showTimer) {
+                        Text(
+                            formatTime(elapsed),
+                            color = Palette.Ink,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(18.dp))
@@ -273,7 +300,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PillButton("New", enabled = true, icon = Icons.Rounded.Add) { load(Puzzle(puzzle.size, random.nextLong())) }
                 PillButton("History", enabled = true, icon = Icons.Rounded.History) { screen = Screen.History }
-                PillButton("Share", enabled = current != null, icon = Icons.Rounded.Share) { share(puzzle, Screen.Game) }
+                PillButton("Share", enabled = current != null, icon = Icons.Rounded.Share) { share(puzzle.copy(friendTimeMs = null), Screen.Game) }
                 PillButton("Scan", enabled = true, icon = Icons.Rounded.QrCodeScanner) { screen = Screen.Scan }
             }
 
@@ -311,7 +338,29 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                     Text("Solved!", color = Palette.Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text(formatTime(shownTime), color = Palette.Ink, fontSize = 44.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${puzzle.size}×${puzzle.size}${hintsLabel(hints)}", color = Palette.Muted, fontSize = 16.sp)
+                    Text(
+                        "${puzzle.size}×${puzzle.size}${if (puzzle.daily) " · Daily" else ""}${hintsLabel(hints)}",
+                        color = Palette.Muted,
+                        fontSize = 16.sp,
+                    )
+                    val friendTime = puzzle.friendTimeMs
+                    if (friendTime != null) {
+                        val diff = shownTime - friendTime
+                        val gap = if (Math.abs(diff) >= 60_000) formatTime(Math.abs(diff)) else "${Math.abs(diff) / 1000} s"
+                        val verdict = when {
+                            Math.abs(diff) < 1_000 -> "same time"
+                            diff < 0 -> "you were $gap faster"
+                            else -> "your friend was $gap faster"
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "Friend: ${formatTime(friendTime)} · $verdict",
+                            color = Palette.Ink,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                     Spacer(Modifier.height(24.dp))
                     Text(
                         "Next level",
@@ -336,7 +385,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                             PillButton("Replay", enabled = true, icon = Icons.Rounded.Refresh) { load(puzzle) }
                         }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            PillButton("Share", enabled = true, icon = Icons.Rounded.Share) { share(puzzle, Screen.Game) }
+                            PillButton("Share", enabled = true, icon = Icons.Rounded.Share) { share(puzzle.copy(friendTimeMs = shownTime), Screen.Game) }
                         }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             PillButton("History", enabled = true, icon = Icons.Rounded.History) { screen = Screen.History }

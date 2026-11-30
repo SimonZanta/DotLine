@@ -25,7 +25,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.dotline.game.History
 import com.example.dotline.game.Level
 import com.example.dotline.game.LevelGenerator
+import com.example.dotline.game.Puzzle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
+import java.time.LocalDate
 import kotlin.random.Random
 
 @RunWith(AndroidJUnit4::class)
@@ -60,6 +63,13 @@ class GameScreenTest {
 
     private fun tap(label: String) {
         rule.onNodeWithText(label).performClick()
+        repeat(5) { rule.mainClock.advanceTimeByFrame() }
+    }
+
+    private fun toggleTimer() {
+        rule.onNodeWithContentDescription("Timer").performClick()
+        rule.mainClock.advanceTimeBy(100)
+        rule.waitForIdle()
         repeat(5) { rule.mainClock.advanceTimeByFrame() }
     }
 
@@ -91,6 +101,8 @@ class GameScreenTest {
             up()
         }
         rule.mainClock.advanceTimeBy(1_000)
+        rule.waitForIdle()
+        repeat(5) { rule.mainClock.advanceTimeByFrame() }
     }
 
     @Test
@@ -138,20 +150,76 @@ class GameScreenTest {
     }
 
     @Test
-    fun timerRunsWhileSolving() {
+    fun timerIsHiddenUntilTappedAndHidesOnSecondTap() {
+        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
-
+        drag(level, listOf(level.solution.first()))
         ShadowSystemClock.advanceBy(Duration.ofMillis(1_100))
         rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("0:01").assertDoesNotExist()
+
+        toggleTimer()
+        rule.onNodeWithText("0:01").assertExists()
+        toggleTimer()
+        rule.mainClock.advanceTimeBy(1_000)
+
+        rule.onNodeWithText("0:01").assertDoesNotExist()
+    }
+
+    @Test
+    fun openTimerStaysOpenForTheNextPuzzle() {
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        toggleTimer()
+
+        tapIcon("New")
+        waitForBoard()
+        rule.mainClock.advanceTimeBy(500)
+
+        rule.onNodeWithText("0:00").assertExists()
+        assertTrue(prefs.getBoolean("showTimer", false))
+    }
+
+    @Test
+    fun timerStartsOnTheFirstMoveNotWhenThePuzzleAppears() {
+        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(5))
+        rule.mainClock.advanceTimeBy(500)
+
+        drag(level, listOf(level.solution.first()))
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1_100))
+        rule.mainClock.advanceTimeBy(500)
+        toggleTimer()
 
         rule.onNodeWithText("0:01").assertExists()
     }
 
     @Test
-    fun timerPausesWhileTheAppIsInTheBackground() {
+    fun hintSecondsAreAddedOnlyAtTheEnd() {
+        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
+
+        tapIcon("Hint")
+        toggleTimer()
+        rule.onNodeWithText("0:00").assertExists()
+        toggleTimer()
+        repeat(level.cellCount - 1) { tapIcon("Hint") }
+        rule.mainClock.advanceTimeBy(1_000)
+
+        rule.onNodeWithText("Solved!").assertExists()
+        rule.onNodeWithText("0:${level.cellCount}").assertExists()
+    }
+
+    @Test
+    fun timerPausesWhileTheAppIsInTheBackground() {
+        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        drag(level, listOf(level.solution.first()))
         ShadowSystemClock.advanceBy(Duration.ofMillis(1_100))
         rule.mainClock.advanceTimeBy(500)
 
@@ -159,6 +227,7 @@ class GameScreenTest {
         ShadowSystemClock.advanceBy(Duration.ofSeconds(30))
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         rule.mainClock.advanceTimeBy(500)
+        toggleTimer()
 
         rule.onNodeWithText("0:01").assertExists()
     }
@@ -456,5 +525,26 @@ class GameScreenTest {
         historyRow().assertIsDisplayed()
         rule.onNodeWithText("Undo").assertDoesNotExist()
         assertEquals(saved, prefs.getString("history", null))
+    }
+
+    @Test
+    fun dailyPuzzleIsPlayableAndMarkedDailyInHistory() {
+        val daily = Puzzle.daily(LocalDate.now())
+        val level = LevelGenerator.generate(daily.size, Random(daily.seed))
+        val otherSize = if (daily.size == 5) 6 else 5
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        tap("$otherSize×$otherSize")
+        waitForBoard(otherSize)
+
+        tapIcon("Daily")
+        waitForBoard(daily.size)
+        rule.onNodeWithText("Daily puzzle").assertExists()
+        drag(level, level.solution)
+        rule.onNodeWithText("${daily.size}×${daily.size} · Daily", substring = true).assertExists()
+        rule.onAllNodesWithContentDescription("History").onLast().performClick()
+
+        waitForText("· Daily", substring = true)
+        assertTrue(History.decode(prefs.getString("history", "")!!).single().daily)
     }
 }
