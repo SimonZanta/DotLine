@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -72,10 +73,10 @@ class GameScreenTest {
         repeat(5) { rule.mainClock.advanceTimeByFrame() }
     }
 
-    private fun waitForText(text: String) {
+    private fun waitForText(text: String, substring: Boolean = false) {
         rule.waitUntil(5_000) {
             rule.mainClock.advanceTimeByFrame()
-            rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -389,6 +390,32 @@ class GameScreenTest {
 
         waitForText("No solved puzzles yet")
         assertEquals("", prefs.getString("history", null))
+        rule.mainClock.advanceTimeBy(5_000)
+        rule.onNodeWithText("Undo").assertDoesNotExist()
+    }
+
+    @Test
+    fun undoRightAfterSwipingBringsTheEntryBack() {
+        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        drag(level, level.solution)
+        tap("Next level")
+        waitForBoard()
+        rule.mainClock.advanceTimeBy(1_000)
+        tapIcon("History")
+        waitForText("Today")
+        val saved = prefs.getString("history", null)
+        historyRow().performTouchInput { swipeLeft() }
+        rule.mainClock.advanceTimeBy(1_000)
+        waitForText("Undo")
+
+        tap("Undo")
+
+        waitForText("· 5×5", substring = true)
+        rule.mainClock.advanceTimeBy(1_000)
+        historyRow().assertIsDisplayed()
+        assertEquals(saved, prefs.getString("history", null))
     }
 
     @Test

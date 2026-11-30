@@ -160,6 +160,10 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                     history = history.filter { it != entry }
                     prefs.edit().putString("history", History.encode(history)).apply()
                 },
+                onRestore = { entry ->
+                    history = (history + entry).sortedBy { it.finishedAt }
+                    prefs.edit().putString("history", History.encode(history)).apply()
+                },
                 onBack = { screen = Screen.Game },
             )
             return

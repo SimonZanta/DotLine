@@ -4,6 +4,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -74,6 +77,7 @@ fun HistoryScreen(
     onReplay: (HistoryEntry) -> Unit,
     onShare: (HistoryEntry) -> Unit,
     onDelete: (HistoryEntry) -> Unit,
+    onRestore: (HistoryEntry) -> Unit,
     onBack: () -> Unit,
 ) {
     val zone = ZoneId.systemDefault()
@@ -82,6 +86,13 @@ fun HistoryScreen(
     val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
     val levels = remember { mutableStateMapOf<HistoryEntry, Level>() }
     var preview by remember { mutableStateOf<HistoryEntry?>(null) }
+    var removed by remember { mutableStateOf<HistoryEntry?>(null) }
+    LaunchedEffect(removed) {
+        if (removed != null) {
+            delay(4_000)
+            removed = null
+        }
+    }
     val blur by animateDpAsState(if (preview != null) 14.dp else 0.dp, tween(300), label = "blur")
     val days = entries.reversed().groupBy { Instant.ofEpochMilli(it.finishedAt).atZone(zone).toLocalDate() }
 
@@ -115,7 +126,9 @@ fun HistoryScreen(
                             color = Palette.Muted,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 12.dp, start = 4.dp),
+                            modifier = Modifier
+                                .animateItem(fadeInSpec = tween(600), placementSpec = tween(500), fadeOutSpec = tween(500))
+                                .padding(top = 12.dp, start = 4.dp),
                         )
                     }
                     items(dayEntries, key = { it.finishedAt }) { entry ->
@@ -127,12 +140,16 @@ fun HistoryScreen(
                         }
                         val dismissState = rememberSwipeToDismissBoxState(
                             confirmValueChange = { value ->
-                                if (value == SwipeToDismissBoxValue.EndToStart) onDelete(entry)
+                                if (value == SwipeToDismissBoxValue.EndToStart) {
+                                    onDelete(entry)
+                                    removed = entry
+                                }
                                 value == SwipeToDismissBoxValue.EndToStart
                             },
                         )
                         SwipeToDismissBox(
                             state = dismissState,
+                            modifier = Modifier.animateItem(fadeInSpec = tween(600), placementSpec = tween(500), fadeOutSpec = tween(500)),
                             enableDismissFromStartToEnd = false,
                             backgroundContent = {
                                 Box(
@@ -198,6 +215,40 @@ fun HistoryScreen(
                         }
                     }
                 }
+            }
+        }
+
+        AnimatedVisibility(
+            removed != null,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(tween(200)) + slideInVertically { it },
+            exit = fadeOut(tween(200)) + slideOutVertically { it },
+        ) {
+            Row(
+                Modifier
+                    .safeDrawingPadding()
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .fillMaxWidth()
+                    .shadow(12.dp, RoundedCornerShape(50), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
+                    .clip(RoundedCornerShape(50))
+                    .background(Palette.Ink)
+                    .padding(start = 24.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Puzzle removed", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(
+                    "Undo",
+                    color = Palette.PathColors[0],
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable {
+                            removed?.let(onRestore)
+                            removed = null
+                        }
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                )
             }
         }
 
