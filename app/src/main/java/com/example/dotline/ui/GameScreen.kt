@@ -156,6 +156,10 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                     screen = Screen.Game
                 },
                 onShare = { entry -> share(Puzzle(entry.size, entry.seed), Screen.History) },
+                onDelete = { entry ->
+                    history = history.filter { it != entry }
+                    prefs.edit().putString("history", History.encode(history)).apply()
+                },
                 onBack = { screen = Screen.Game },
             )
             return
@@ -249,7 +253,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             }
 
             Spacer(Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PillButton("Undo", enabled = !solved, icon = Icons.AutoMirrored.Rounded.Undo) { progress?.let { update(it.undo()) } }
                 PillButton("Clear", enabled = !solved, icon = Icons.Rounded.Delete) { progress?.let { update(it.clear()) } }
                 PillButton("Hint", enabled = !solved && current != null, icon = Icons.Rounded.Lightbulb) {
@@ -259,8 +263,8 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PillButton("New", enabled = true, icon = Icons.Rounded.Add) { load(Puzzle(puzzle.size, random.nextLong())) }
                 PillButton("History", enabled = true, icon = Icons.Rounded.History) { screen = Screen.History }
                 PillButton("Share", enabled = current != null, icon = Icons.Rounded.Share) { share(puzzle, Screen.Game) }
@@ -328,6 +332,9 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             PillButton("Share", enabled = true, icon = Icons.Rounded.Share) { share(puzzle, Screen.Game) }
                         }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            PillButton("History", enabled = true, icon = Icons.Rounded.History) { screen = Screen.History }
+                        }
                     }
                 }
             }
@@ -344,11 +351,11 @@ fun PillButton(label: String, enabled: Boolean, icon: ImageVector? = null, onCli
             .clip(RoundedCornerShape(50))
             .background(Palette.Surface)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = if (icon != null) 13.dp else 18.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = if (icon != null) 15.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(22.dp))
+            Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(28.dp))
         } else {
             Text(label, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
