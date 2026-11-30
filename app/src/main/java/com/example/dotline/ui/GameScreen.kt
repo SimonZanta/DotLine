@@ -38,7 +38,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Share
@@ -288,7 +288,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PillButton("Undo", enabled = !solved, icon = Icons.AutoMirrored.Rounded.Undo) { progress?.let { update(it.undo()) } }
-                PillButton("Clear", enabled = !solved, icon = Icons.Rounded.Delete) { progress?.let { update(it.clear()) } }
+                PillButton("Restart", enabled = !solved, icon = Icons.Rounded.RestartAlt) { progress?.let { update(it.clear()) } }
                 PillButton("Hint", enabled = !solved && current != null, icon = Icons.Rounded.Lightbulb) {
                     progress?.let {
                         hints++

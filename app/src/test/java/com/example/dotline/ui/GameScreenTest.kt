@@ -143,7 +143,7 @@ class GameScreenTest {
         waitForBoard()
 
         drag(level, level.solution.dropLast(1))
-        tapIcon("Clear")
+        tapIcon("Restart")
         drag(level, level.solution.takeLast(2))
 
         rule.onNodeWithText("Solved!").assertDoesNotExist()
