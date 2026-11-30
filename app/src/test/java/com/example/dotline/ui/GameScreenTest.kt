@@ -17,10 +17,12 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.dotline.game.Level
 import com.example.dotline.game.LevelGenerator
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -61,13 +63,6 @@ class GameScreenTest {
     private fun tapIcon(label: String) {
         rule.onNodeWithContentDescription(label).performClick()
         repeat(5) { rule.mainClock.advanceTimeByFrame() }
-    }
-
-    private fun waitForIcon(label: String) {
-        rule.waitUntil(5_000) {
-            rule.mainClock.advanceTimeByFrame()
-            rule.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
-        }
     }
 
     private fun waitForText(text: String) {
@@ -197,9 +192,9 @@ class GameScreenTest {
         rule.mainClock.advanceTimeBy(1_000)
 
         tapIcon("History")
-        waitForIcon("Replay")
+        waitForText("History")
         rule.onNodeWithText("5×5").assertExists()
-        tapIcon("Replay")
+        tap("5×5")
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithText("Solved!").assertDoesNotExist()
@@ -231,9 +226,9 @@ class GameScreenTest {
         tap("7×7")
         waitForBoard(7)
         tapIcon("History")
-        waitForIcon("Replay")
+        waitForText("History")
 
-        tapIcon("Replay")
+        tap("5×5")
         waitForBoard(5)
 
         rule.onNodeWithText("5×5").assertIsSelected()
@@ -252,8 +247,8 @@ class GameScreenTest {
         tap("7×7")
         waitForBoard(7)
         tapIcon("History")
-        waitForIcon("Replay")
-        tapIcon("Replay")
+        waitForText("History")
+        tap("5×5")
         waitForBoard(5)
 
         tapIcon("New")
@@ -313,13 +308,15 @@ class GameScreenTest {
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
         tapIcon("History")
-        waitForIcon("Replay")
+        waitForText("History")
 
         rule.onNodeWithText("5×5").performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(400)
         rule.onAllNodesWithText("5×5 · ", substring = true).assertCountEquals(0)
         rule.mainClock.advanceTimeBy(200)
-        repeat(5) { rule.mainClock.advanceTimeByFrame() }
+        repeat(20) {
+            if (rule.onAllNodesWithText("5×5 · ", substring = true).fetchSemanticsNodes().isEmpty()) rule.mainClock.advanceTimeByFrame()
+        }
         rule.onNodeWithText("5×5 · ", substring = true).assertExists()
         waitForBoard()
         rule.onNodeWithText("5×5").performTouchInput { up() }
@@ -328,30 +325,9 @@ class GameScreenTest {
             rule.mainClock.advanceTimeByFrame()
             rule.onAllNodesWithContentDescription("5×5 board").fetchSemanticsNodes().isEmpty()
         }
-        rule.onNodeWithContentDescription("Replay").assertExists()
+        rule.onNodeWithText("History").assertExists()
     }
 
-    @Test
-    fun shortTouchOnAHistoryRowShowsNoPreview() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
-        rule.setContent { GameScreen(prefs, Random(42)) }
-        waitForBoard()
-        drag(level, level.solution)
-        tap("Next level")
-        waitForBoard()
-        rule.mainClock.advanceTimeBy(1_000)
-        tapIcon("History")
-        waitForIcon("Replay")
-
-        rule.onNodeWithText("5×5").performTouchInput {
-            down(center)
-            advanceEventTime(200)
-            up()
-        }
-        rule.mainClock.advanceTimeBy(2_000)
-
-        rule.onAllNodesWithContentDescription("5×5 board").assertCountEquals(0)
-    }
 
     @Test
     fun sharingFromHistoryShowsThatPuzzleAndBackReturnsToHistory() {
@@ -365,12 +341,58 @@ class GameScreenTest {
         tap("7×7")
         waitForBoard(7)
         tapIcon("History")
-        waitForIcon("Replay")
+        waitForText("History")
 
         tapIcon("Share")
         waitForText("5×5 puzzle")
         tap("Back")
 
-        waitForIcon("Replay")
+        waitForText("History")
+    }
+
+    @Test
+    fun historyGroupsTodaysGamesUnderToday() {
+        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        drag(level, level.solution)
+        tap("Next level")
+        waitForBoard()
+        rule.mainClock.advanceTimeBy(1_000)
+
+        tapIcon("History")
+
+        waitForText("Today")
+    }
+
+    @Test
+    fun swipingAHistoryEntryLeftDeletesIt() {
+        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        drag(level, level.solution)
+        tap("Next level")
+        waitForBoard()
+        rule.mainClock.advanceTimeBy(1_000)
+        tapIcon("History")
+        waitForText("Today")
+
+        rule.onNodeWithText("5×5").performTouchInput { swipeLeft() }
+        rule.mainClock.advanceTimeBy(1_000)
+
+        waitForText("No solved puzzles yet")
+        assertEquals("", prefs.getString("history", null))
+    }
+
+    @Test
+    fun popupHistoryButtonOpensHistory() {
+        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        drag(level, level.solution)
+
+        rule.onAllNodesWithContentDescription("History").onLast().performClick()
+
+        waitForText("Today")
     }
 }
