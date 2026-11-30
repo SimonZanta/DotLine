@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SwipeToDismissBox
@@ -99,15 +100,12 @@ fun HistoryScreen(
                 .padding(horizontal = 20.dp)
         ) {
             Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("History", color = Palette.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                PillButton("Back", enabled = true, onClick = onBack)
-            }
+            Text("History", color = Palette.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             if (entries.isEmpty()) {
                 Text("No solved puzzles yet", color = Palette.Muted, fontSize = 16.sp)
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 120.dp)) {
                 for ((day, dayEntries) in days) {
                     item(key = "day-$day") {
                         val label = when (day) {
@@ -220,38 +218,46 @@ fun HistoryScreen(
             }
         }
 
-        AnimatedVisibility(
-            removed != null,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = fadeIn(tween(200)) + slideInVertically { it },
-            exit = fadeOut(tween(200)) + slideOutVertically { it },
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .safeDrawingPadding()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(
-                Modifier
-                    .safeDrawingPadding()
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
-                    .fillMaxWidth()
-                    .shadow(12.dp, RoundedCornerShape(50), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
-                    .clip(RoundedCornerShape(50))
-                    .background(Palette.Ink)
-                    .padding(start = 24.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            AnimatedVisibility(
+                removed != null,
+                enter = fadeIn(tween(200)) + slideInVertically { it },
+                exit = fadeOut(tween(200)) + slideOutVertically { it },
             ) {
-                Text("Puzzle removed", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                Text(
-                    "Undo",
-                    color = Palette.PathColors[0],
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
+                Row(
+                    Modifier
+                        .padding(bottom = 12.dp)
+                        .fillMaxWidth()
+                        .shadow(12.dp, RoundedCornerShape(50), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
                         .clip(RoundedCornerShape(50))
-                        .clickable {
-                            removed?.let(onRestore)
-                            removed = null
-                        }
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
-                )
+                        .background(Palette.Ink)
+                        .padding(start = 24.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Puzzle removed", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(
+                        "Undo",
+                        color = Palette.PathColors[0],
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable {
+                                removed?.let(onRestore)
+                                removed = null
+                            }
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                    )
+                }
             }
+            BottomPill("Play", Icons.Rounded.PlayArrow, onBack)
         }
 
         AnimatedVisibility(preview != null, enter = fadeIn(tween(200))) {

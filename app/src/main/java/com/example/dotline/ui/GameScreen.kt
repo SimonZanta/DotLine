@@ -34,11 +34,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Share
@@ -299,7 +299,6 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PillButton("New", enabled = true, icon = Icons.Rounded.Add) { load(Puzzle(puzzle.size, random.nextLong())) }
-                PillButton("History", enabled = true, icon = Icons.Rounded.History) { screen = Screen.History }
                 PillButton("Share", enabled = current != null, icon = Icons.Rounded.Share) { share(puzzle.copy(friendTimeMs = null), Screen.Game) }
                 PillButton("Scan", enabled = true, icon = Icons.Rounded.QrCodeScanner) { screen = Screen.Scan }
             }
@@ -313,7 +312,16 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                     textAlign = TextAlign.Center,
                 )
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(110.dp))
+        }
+
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .safeDrawingPadding()
+                .padding(bottom = 16.dp)
+        ) {
+            BottomPill("History", Icons.Rounded.History) { screen = Screen.History }
         }
 
         AnimatedVisibility(solved, enter = fadeIn(tween(300)), exit = fadeOut(tween(200))) {
@@ -414,6 +422,23 @@ fun PillButton(label: String, enabled: Boolean, icon: ImageVector? = null, onCli
         } else {
             Text(label, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
+    }
+}
+
+@Composable
+fun BottomPill(label: String, icon: ImageVector, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .shadow(12.dp, RoundedCornerShape(50), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
+            .clip(RoundedCornerShape(50))
+            .background(Palette.Ink)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 32.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

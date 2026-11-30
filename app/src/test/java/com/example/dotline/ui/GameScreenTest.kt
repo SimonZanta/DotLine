@@ -270,8 +270,8 @@ class GameScreenTest {
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
 
-        tapIcon("History")
-        waitForText("History")
+        tap("History")
+        waitForText("Play")
         val saved = History.decode(prefs.getString("history", "")!!).single()
         assertEquals(level.numbers, saved.numbers)
         assertEquals(level.walls, saved.walls)
@@ -307,8 +307,8 @@ class GameScreenTest {
         rule.mainClock.advanceTimeBy(1_000)
         tap("7×7")
         waitForBoard(7)
-        tapIcon("History")
-        waitForText("History")
+        tap("History")
+        waitForText("Play")
 
         tapHistoryRow()
         waitForBoard(5)
@@ -328,8 +328,8 @@ class GameScreenTest {
         rule.mainClock.advanceTimeBy(1_000)
         tap("7×7")
         waitForBoard(7)
-        tapIcon("History")
-        waitForText("History")
+        tap("History")
+        waitForText("Play")
         tapHistoryRow()
         waitForBoard(5)
 
@@ -389,8 +389,8 @@ class GameScreenTest {
         tap("Next level")
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
-        tapIcon("History")
-        waitForText("History")
+        tap("History")
+        waitForText("Play")
 
         historyRow().performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(400)
@@ -422,14 +422,14 @@ class GameScreenTest {
         rule.mainClock.advanceTimeBy(1_000)
         tap("7×7")
         waitForBoard(7)
-        tapIcon("History")
-        waitForText("History")
+        tap("History")
+        waitForText("Play")
 
         tapIcon("Share")
         waitForText("5×5 puzzle")
         tap("Back")
 
-        waitForText("History")
+        waitForText("Play")
     }
 
     @Test
@@ -442,7 +442,7 @@ class GameScreenTest {
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
 
-        tapIcon("History")
+        tap("History")
 
         waitForText("Today")
     }
@@ -456,7 +456,7 @@ class GameScreenTest {
         tap("Next level")
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
-        tapIcon("History")
+        tap("History")
         waitForText("Today")
 
         historyRow().performTouchInput { swipeLeft() }
@@ -477,7 +477,7 @@ class GameScreenTest {
         tap("Next level")
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
-        tapIcon("History")
+        tap("History")
         waitForText("Today")
         val saved = prefs.getString("history", null)
         historyRow().performTouchInput { swipeLeft() }
@@ -513,7 +513,7 @@ class GameScreenTest {
         tap("Next level")
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
-        tapIcon("History")
+        tap("History")
         waitForText("Today")
         val saved = prefs.getString("history", null)
 
@@ -546,5 +546,31 @@ class GameScreenTest {
 
         waitForText("· Daily", substring = true)
         assertTrue(History.decode(prefs.getString("history", "")!!).single().daily)
+    }
+
+    @Test
+    fun playButtonInHistoryReturnsToTheGame() {
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        tap("History")
+        waitForText("No solved puzzles yet")
+
+        tap("Play")
+
+        waitForBoard()
+        rule.onNodeWithText("No solved puzzles yet").assertDoesNotExist()
+    }
+
+    @Test
+    fun backButtonOnScanReturnsToTheGame() {
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        tapIcon("Scan")
+        waitForText("Scan")
+
+        tap("Back")
+
+        waitForBoard()
+        rule.onNodeWithText("Scan").assertDoesNotExist()
     }
 }

@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import com.example.dotline.game.Puzzle
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
@@ -71,10 +73,7 @@ fun ShareScreen(puzzle: Puzzle, onBack: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Share", color = Palette.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            PillButton("Back", enabled = true, onClick = onBack)
-        }
+        Text("Share", color = Palette.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(32.dp))
         Canvas(
             Modifier
@@ -118,6 +117,9 @@ fun ShareScreen(puzzle: Puzzle, onBack: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
         }
+        Spacer(Modifier.weight(1f))
+        BottomPill("Back", Icons.AutoMirrored.Rounded.ArrowBack, onBack)
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -143,10 +145,7 @@ fun ScanScreen(onScanned: (Puzzle) -> Unit, onBack: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Scan", color = Palette.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            PillButton("Back", enabled = true, onClick = onBack)
-        }
+        Text("Scan", color = Palette.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(32.dp))
         if (granted) {
             val cameraProvider = remember { ProcessCameraProvider.getInstance(context) }
@@ -206,5 +205,8 @@ fun ScanScreen(onScanned: (Puzzle) -> Unit, onBack: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             PillButton("Allow camera", enabled = true) { launcher.launch(Manifest.permission.CAMERA) }
         }
+        Spacer(Modifier.weight(1f))
+        BottomPill("Back", Icons.AutoMirrored.Rounded.ArrowBack, onBack)
+        Spacer(Modifier.height(16.dp))
     }
 }
