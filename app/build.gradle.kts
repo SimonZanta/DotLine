@@ -12,11 +12,20 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.dotline"
+        applicationId = "com.simonzanta.dotline"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = System.getenv("DOTLINE_KEYSTORE")?.takeIf { it.isNotBlank() }?.let { file(it) }
+            storePassword = System.getenv("DOTLINE_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("DOTLINE_KEY_ALIAS")
+            keyPassword = System.getenv("DOTLINE_KEY_PASSWORD")
+        }
     }
 
     buildTypes {
@@ -24,7 +33,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
