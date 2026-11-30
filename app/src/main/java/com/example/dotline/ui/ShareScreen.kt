@@ -108,6 +108,16 @@ fun ShareScreen(puzzle: Puzzle, onBack: () -> Unit) {
             fontSize = 15.sp,
             textAlign = TextAlign.Center,
         )
+        val friendTime = puzzle.friendTimeMs
+        if (friendTime != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Includes your time ${formatTime(friendTime)}; they see it after solving",
+                color = Palette.Muted,
+                fontSize = 15.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

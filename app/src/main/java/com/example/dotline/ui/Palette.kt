@@ -12,6 +12,8 @@ object Palette {
     val Shadow = Color(0xFFB9AFA3)
     val Success = Color(0xFF7CC39A)
     val Delete = Color(0xFFE8A0A0)
+    val Daily = Color(0xFF7CCBC4)
+    val DailyTint = Color(0xFFE6F5F3)
 
     val PathColors = listOf(
         Color(0xFFF2A07B),

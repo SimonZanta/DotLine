@@ -167,7 +167,7 @@ fun HistoryScreen(
                                     .fillMaxWidth()
                                     .shadow(8.dp, RoundedCornerShape(22.dp), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
                                     .clip(RoundedCornerShape(22.dp))
-                                    .background(Palette.Surface)
+                                    .background(if (entry.daily) Palette.DailyTint else Palette.Surface)
                                     .pointerInput(entry) {
                                         awaitEachGesture {
                                             awaitFirstDown(requireUnconsumed = false)
@@ -199,7 +199,7 @@ fun HistoryScreen(
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
-                                        Instant.ofEpochMilli(entry.finishedAt).atZone(zone).format(timeFormat) + " · ${entry.size}×${entry.size}",
+                                        Instant.ofEpochMilli(entry.finishedAt).atZone(zone).format(timeFormat) + " · ${entry.size}×${entry.size}" + if (entry.daily) " · Daily" else "",
                                         color = Palette.Muted,
                                         fontSize = 13.sp,
                                     )
