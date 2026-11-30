@@ -11,7 +11,7 @@ help:
 	@echo "make release  optimized release APK"
 	@echo "make apk      release APK copied to apk/dotline.apk"
 	@echo "make install  release APK onto a connected phone (ADB=\"adb -P 5039\" to change adb)"
-	@echo "make ci       everything the CI pipeline runs: lint, test, release"
+	@echo "make ci       everything the CI pipeline runs: lint and tests"
 	@echo "make clean    remove build outputs"
 
 build:
@@ -36,4 +36,4 @@ install: release
 clean:
 	$(GRADLE) clean
 
-ci: lint test release
+ci: lint test
