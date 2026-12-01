@@ -529,24 +529,40 @@ class GameScreenTest {
 
     @Test
     fun dailyPuzzleIsPlayableAndMarkedDailyInHistory() {
-        val daily = Puzzle.daily(LocalDate.now())
+        val daily = Puzzle.daily(LocalDate.now(), 6)
         val level = LevelGenerator.generate(daily.size, Random(daily.seed))
-        val otherSize = if (daily.size == 5) 6 else 5
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
-        tap("$otherSize×$otherSize")
-        waitForBoard(otherSize)
+        tap("6×6")
+        waitForBoard(6)
 
         tapIcon("Daily")
-        waitForBoard(daily.size)
-        rule.onNodeWithText("Daily puzzle").assertExists()
+        waitForText("Daily puzzle")
+        waitForBoard(6)
         drag(level, level.solution)
-        rule.onNodeWithText("${daily.size}×${daily.size} · Daily", substring = true).assertExists()
+        rule.onNodeWithText("6×6 · Daily", substring = true).assertExists()
         rule.onAllNodesWithContentDescription("History").onLast().performClick()
 
         waitForText("· Daily", substring = true)
         assertTrue(History.decode(prefs.getString("history", "")!!).single().daily)
     }
+
+    @Test
+    fun pickingASizeDuringTheDailyOpensThatSizesDaily() {
+        val daily7 = Puzzle.daily(LocalDate.now(), 7)
+        val level = LevelGenerator.generate(7, Random(daily7.seed))
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        tapIcon("Daily")
+        waitForText("Daily puzzle")
+
+        tap("7×7")
+        waitForBoard(7)
+        drag(level, level.solution)
+
+        rule.onNodeWithText("7×7 · Daily", substring = true).assertExists()
+    }
+
 
     @Test
     fun playButtonInHistoryReturnsToTheGame() {

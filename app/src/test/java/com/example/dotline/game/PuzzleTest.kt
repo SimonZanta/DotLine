@@ -47,20 +47,21 @@ class PuzzleTest {
 
     @Test
     fun dailyPuzzleIsTheSameForTheSameDate() {
-        assertEquals(Puzzle.daily(LocalDate.of(2026, 11, 30)), Puzzle.daily(LocalDate.of(2026, 11, 30)))
-        assertTrue(Puzzle.daily(LocalDate.of(2026, 11, 30)).daily)
+        assertEquals(Puzzle.daily(LocalDate.of(2026, 11, 30), 6), Puzzle.daily(LocalDate.of(2026, 11, 30), 6))
+        assertTrue(Puzzle.daily(LocalDate.of(2026, 11, 30), 6).daily)
     }
 
     @Test
     fun dailyPuzzleChangesEveryDay() {
-        assertNotEquals(Puzzle.daily(LocalDate.of(2026, 11, 30)).seed, Puzzle.daily(LocalDate.of(2026, 12, 1)).seed)
+        assertNotEquals(Puzzle.daily(LocalDate.of(2026, 11, 30), 6).seed, Puzzle.daily(LocalDate.of(2026, 12, 1), 6).seed)
     }
 
     @Test
-    fun dailyGridGrowsThroughTheWeek() {
-        val monday = LocalDate.of(2026, 11, 30)
-        val sizes = (0L..6L).map { Puzzle.daily(monday.plusDays(it)).size }
+    fun everySizeHasItsOwnDailyPuzzle() {
+        val dailies = Puzzle.sizes.map { Puzzle.daily(LocalDate.of(2026, 12, 1), it) }
 
-        assertEquals(listOf(5, 5, 6, 6, 7, 7, 8), sizes)
+        assertEquals(listOf(5, 6, 7), dailies.map { it.size })
+        assertEquals(3, dailies.map { it.seed }.toSet().size)
     }
+
 }

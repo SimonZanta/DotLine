@@ -239,7 +239,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                         fontWeight = FontWeight.Medium,
                     )
                 }
-                PillButton("Daily", enabled = true, icon = Icons.Rounded.Today) { load(Puzzle.daily(LocalDate.now())) }
+                PillButton("Daily", enabled = true, icon = Icons.Rounded.Today) { load(Puzzle.daily(LocalDate.now(), puzzle.size)) }
                 Spacer(Modifier.width(12.dp))
                 Row(
                     Modifier
@@ -267,7 +267,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             }
 
             Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
                 for (option in Puzzle.sizes) {
                     val selected = option == puzzle.size
                     Text(
@@ -279,7 +279,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                             .clip(RoundedCornerShape(50))
                             .background(if (selected) Palette.Ink else Palette.Chip)
                             .selectable(selected = selected) {
-                                load(Puzzle(option, random.nextLong()))
+                                load(if (puzzle.daily) Puzzle.daily(LocalDate.now(), option) else Puzzle(option, random.nextLong()))
                             }
                             .padding(horizontal = 18.dp, vertical = 8.dp),
                     )
