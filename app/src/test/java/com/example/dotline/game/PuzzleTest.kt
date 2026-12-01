@@ -11,57 +11,74 @@ class PuzzleTest {
 
     @Test
     fun codeReadsBackToSamePuzzle() {
-        val puzzle = Puzzle(7, -8123456789L)
+        val puzzle = Puzzle(7, -8123456789L, Difficulty.Hard)
 
+        assertEquals("dotline:7:-8123456789:hard", puzzle.code)
+        assertEquals(puzzle, Puzzle.fromCode(puzzle.code))
+    }
+
+    @Test
+    fun puzzleWithoutDifficultyReadsBack() {
+        val puzzle = Puzzle(5, 42)
+
+        assertEquals("dotline:5:42:-", puzzle.code)
+        assertEquals(puzzle, Puzzle.fromCode(puzzle.code))
+    }
+
+    @Test
+    fun codeCarriesTheSharersTime() {
+        val puzzle = Puzzle(6, 123, Difficulty.Easy, friendTimeMs = 83_000)
+
+        assertEquals("dotline:6:123:easy:83000", puzzle.code)
         assertEquals(puzzle, Puzzle.fromCode(puzzle.code))
     }
 
     @Test
     fun otherQrTextIsRejected() {
         assertNull(Puzzle.fromCode("https://example.com"))
-        assertNull(Puzzle.fromCode("dotline:6:abc"))
+        assertNull(Puzzle.fromCode("dotline:6:abc:easy"))
+        assertNull(Puzzle.fromCode("dotline:6:123"))
     }
 
     @Test
-    fun unsupportedSizeIsRejected() {
-        assertNull(Puzzle.fromCode("dotline:12:42"))
-    }
-
-    @Test
-    fun codeCarriesTheSharersTime() {
-        val puzzle = Puzzle(6, 123, friendTimeMs = 83_000)
-
-        assertEquals("dotline:6:123:83000", puzzle.code)
-        assertEquals(puzzle, Puzzle.fromCode(puzzle.code))
-    }
-
-    @Test
-    fun codeWithoutTimeHasNoFriendTime() {
-        assertNull(Puzzle.fromCode("dotline:6:123")!!.friendTimeMs)
+    fun unsupportedSizeOrDifficultyIsRejected() {
+        assertNull(Puzzle.fromCode("dotline:8:42:easy"))
+        assertNull(Puzzle.fromCode("dotline:6:42:extreme"))
     }
 
     @Test
     fun codeWithBrokenTimeIsRejected() {
-        assertNull(Puzzle.fromCode("dotline:6:123:fast"))
+        assertNull(Puzzle.fromCode("dotline:6:123:easy:fast"))
     }
 
     @Test
     fun dailyPuzzleIsTheSameForTheSameDate() {
-        assertEquals(Puzzle.daily(LocalDate.of(2026, 11, 30), 6), Puzzle.daily(LocalDate.of(2026, 11, 30), 6))
-        assertTrue(Puzzle.daily(LocalDate.of(2026, 11, 30), 6).daily)
+        val date = LocalDate.of(2026, 11, 30)
+
+        assertEquals(Puzzle.daily(date, 6, Difficulty.Hard), Puzzle.daily(date, 6, Difficulty.Hard))
+        assertTrue(Puzzle.daily(date, 6, Difficulty.Hard).daily)
     }
 
     @Test
     fun dailyPuzzleChangesEveryDay() {
-        assertNotEquals(Puzzle.daily(LocalDate.of(2026, 11, 30), 6).seed, Puzzle.daily(LocalDate.of(2026, 12, 1), 6).seed)
+        assertNotEquals(
+            Puzzle.daily(LocalDate.of(2026, 11, 30), 6, Difficulty.Medium).seed,
+            Puzzle.daily(LocalDate.of(2026, 12, 1), 6, Difficulty.Medium).seed,
+        )
     }
 
     @Test
-    fun everySizeHasItsOwnDailyPuzzle() {
-        val dailies = Puzzle.sizes.map { Puzzle.daily(LocalDate.of(2026, 12, 1), it) }
+    fun everySizeAndDifficultyHasItsOwnDailyPuzzle() {
+        val date = LocalDate.of(2026, 12, 1)
+        val dailies = Puzzle.sizes.flatMap { size -> Difficulty.entries.map { Puzzle.daily(date, size, it) } }
 
-        assertEquals(listOf(5, 6, 7), dailies.map { it.size })
-        assertEquals(3, dailies.map { it.seed }.toSet().size)
+        assertEquals(9, dailies.map { it.seed }.toSet().size)
     }
 
+    @Test
+    fun randomDailyDifficultyCyclesThroughAllDifficulties() {
+        val monday = LocalDate.of(2026, 11, 30)
+
+        assertEquals(Difficulty.entries.toSet(), (0L..2L).map { Puzzle.dailyDifficulty(monday.plusDays(it)) }.toSet())
+    }
 }

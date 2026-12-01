@@ -89,7 +89,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.dotline.game.PuzzlePreparer
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.example.dotline.game.Difficulty
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Shuffle
 import kotlin.random.Random
 
 enum class Screen { Game, History, Share, Scan }
@@ -99,7 +103,16 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
     var levelNumber by remember { mutableIntStateOf(prefs.getInt("level", 1)) }
     val scope = rememberCoroutineScope()
     val preparer = remember { PuzzlePreparer(scope, random) }
-    var puzzle by remember { mutableStateOf(prefs.getInt("size", 5).let { Puzzle(it, preparer.nextSeed(it)) }) }
+    var difficultySetting by remember { mutableStateOf(Difficulty.entries.firstOrNull { it.name == prefs.getString("difficulty", "Medium") }) }
+    var puzzle by remember {
+        val size = prefs.getInt("size", 5)
+        val difficulty = difficultySetting ?: preparer.randomDifficulty()
+        mutableStateOf(Puzzle(size, preparer.nextSeed(size, difficulty), difficulty))
+    }
+    var showSettings by remember { mutableStateOf(false) }
+    var resultHidden by remember { mutableStateOf(false) }
+    var sizeSetting by remember { mutableIntStateOf(puzzle.size) }
+    var loading by remember { mutableStateOf<Job?>(null) }
     var taken by remember { mutableStateOf<PuzzlePreparer.Prepared?>(null) }
     var loads by remember { mutableIntStateOf(0) }
     var progress by remember { mutableStateOf<Progress?>(null) }
@@ -121,14 +134,15 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
     LaunchedEffect(puzzle, loads) {
         progress = null
         val level = taken?.takeIf { it.puzzle == puzzle }?.level
-            ?: withContext(Dispatchers.Default) { LevelGenerator.generate(puzzle.size, Random(puzzle.seed)) }
+            ?: withContext(Dispatchers.Default) { LevelGenerator.generate(puzzle.size, Random(puzzle.seed), puzzle.difficulty) }
         taken = null
-        preparer.start(puzzle.size)
+        preparer.start(puzzle.size, puzzle.difficulty ?: Difficulty.Medium)
         if (BuildConfig.DEBUG) Log.d("Dotline", "puzzle=${puzzle.code} solution=${level.solution.joinToString(",")}")
         progress = Progress(level)
         elapsed = 0
         hints = 0
         started = false
+        resultHidden = false
     }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -147,11 +161,13 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
     LaunchedEffect(solved) {
         if (!solved) return@LaunchedEffect
         val level = progress!!.level
-        history = history + HistoryEntry(System.currentTimeMillis(), puzzle.size, puzzle.seed, shownTime, hints, level.numbers, level.walls, puzzle.daily)
+        history = history + HistoryEntry(System.currentTimeMillis(), puzzle.size, puzzle.seed, shownTime, hints, level.numbers, level.walls, puzzle.daily, puzzle.difficulty)
         prefs.edit { putString("history", History.encode(history)) }
     }
 
     fun load(next: Puzzle) {
+        loading?.cancel()
+        sizeSetting = next.size
         puzzle = next
         loads++
         prefs.edit { putInt("size", next.size) }
@@ -159,8 +175,10 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
 
     fun loadNew(size: Int) {
         progress = null
-        scope.launch {
-            val prepared = preparer.take(size)
+        sizeSetting = size
+        loading?.cancel()
+        loading = scope.launch {
+            val prepared = preparer.take(size, difficultySetting ?: preparer.randomDifficulty())
             taken = prepared
             load(prepared.puzzle)
         }
@@ -186,6 +204,8 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
         screen = to
     }
 
+    BackHandler(enabled = showSettings) { showSettings = false }
+
     BackHandler(enabled = screen != Screen.Game) { go(if (screen == Screen.Share) shareBackTo else Screen.Game) }
 
     when (screen) {
@@ -193,10 +213,10 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             HistoryScreen(
                 entries = history,
                 onReplay = { entry ->
-                    load(Puzzle(entry.size, entry.seed, daily = entry.daily))
+                    load(Puzzle(entry.size, entry.seed, entry.difficulty, daily = entry.daily))
                     go(Screen.Game)
                 },
-                onShare = { entry -> share(Puzzle(entry.size, entry.seed, friendTimeMs = entry.timeMs), Screen.History) },
+                onShare = { entry -> share(Puzzle(entry.size, entry.seed, entry.difficulty, friendTimeMs = entry.timeMs), Screen.History) },
                 onDelete = { entry ->
                     history = history.filter { it != entry }
                     prefs.edit { putString("history", History.encode(history)) }
@@ -230,7 +250,8 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
         Screen.Game -> Unit
     }
 
-    val blur by animateDpAsState(if (solved) 14.dp else 0.dp, tween(400), label = "blur")
+    val showResult = solved && !resultHidden
+    val blur by animateDpAsState(if (showResult || showSettings) 14.dp else 0.dp, tween(400), label = "blur")
 
     Box(
         Modifier
@@ -257,8 +278,20 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                         fontWeight = FontWeight.Medium,
                     )
                 }
-                PillButton("Daily", enabled = true, icon = Icons.Rounded.Today) { load(Puzzle.daily(LocalDate.now(), puzzle.size)) }
+                PillButton("Daily", enabled = true, icon = Icons.Rounded.Today) {
+                    val today = LocalDate.now()
+                    load(Puzzle.daily(today, puzzle.size, difficultySetting ?: Puzzle.dailyDifficulty(today)))
+                }
                 Spacer(Modifier.width(12.dp))
+                PillButton("Settings", enabled = true, icon = Icons.Rounded.Tune) { showSettings = true }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Row(
                     Modifier
                         .shadow(6.dp, RoundedCornerShape(50), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
@@ -282,25 +315,18 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                         )
                     }
                 }
-            }
-
-            Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                for (option in Puzzle.sizes) {
-                    val selected = option == puzzle.size
-                    Text(
-                        "$option×$option",
-                        color = if (selected) Color.White else Palette.Ink,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) Palette.Ink else Palette.Chip)
-                            .selectable(selected = selected) {
-                                if (puzzle.daily) load(Puzzle.daily(LocalDate.now(), option)) else loadNew(option)
-                            }
-                            .padding(horizontal = 18.dp, vertical = 8.dp),
-                    )
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Palette.Chip)
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (difficultySetting == null) {
+                        Icon(Icons.Rounded.Shuffle, contentDescription = "Random difficulty", tint = Palette.Ink, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(puzzleLabel(puzzle), color = Palette.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -314,7 +340,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                 Board(
                     progress = current,
                     pathColor = pathColor,
-                    onPress = { cell -> progress?.let { update(it.press(cell)) } },
+                    onPress = { cell -> if (solved) resultHidden = false else progress?.let { update(it.press(cell)) } },
                     onDrag = { cell -> progress?.let { update(it.dragTo(cell)) } },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -350,12 +376,30 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             )
         }
 
-        AnimatedVisibility(solved, enter = fadeIn(tween(300)), exit = fadeOut(tween(200))) {
+        AnimatedVisibility(showSettings, enter = fadeIn(tween(200)), exit = fadeOut(tween(150))) {
+            SettingsPopup(
+                size = sizeSetting,
+                difficulty = difficultySetting,
+                onDismiss = { showSettings = false },
+                onChange = { size, difficulty ->
+                    difficultySetting = difficulty
+                    prefs.edit { putString("difficulty", difficulty?.name ?: "Random") }
+                    if (puzzle.daily) {
+                        val today = LocalDate.now()
+                        load(Puzzle.daily(today, size, difficulty ?: Puzzle.dailyDifficulty(today)))
+                    } else {
+                        loadNew(size)
+                    }
+                },
+            )
+        }
+
+        AnimatedVisibility(showResult, enter = fadeIn(tween(300)), exit = fadeOut(tween(200))) {
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(Palette.Ink.copy(alpha = 0.18f))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { resultHidden = true }
                     .padding(horizontal = 28.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -366,6 +410,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                         .shadow(24.dp, RoundedCornerShape(32.dp), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
                         .clip(RoundedCornerShape(32.dp))
                         .background(Palette.Surface)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                         .padding(28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -373,7 +418,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                     Spacer(Modifier.height(6.dp))
                     Text(formatTime(shownTime), color = Palette.Ink, fontSize = 44.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "${puzzle.size}×${puzzle.size}${if (puzzle.daily) " · Daily" else ""}${hintsLabel(hints)}",
+                        "${puzzleLabel(puzzle)}${if (puzzle.daily) " · Daily" else ""}${hintsLabel(hints)}",
                         color = Palette.Muted,
                         fontSize = 16.sp,
                     )
@@ -532,6 +577,70 @@ fun BottomPill(label: String, icon: ImageVector, onClick: () -> Unit) {
         Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     }
 }
+
+@Composable
+private fun SettingsPopup(size: Int, difficulty: Difficulty?, onDismiss: () -> Unit, onChange: (Int, Difficulty?) -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Ink.copy(alpha = 0.18f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+            .padding(horizontal = 28.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .shadow(24.dp, RoundedCornerShape(32.dp), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
+                .clip(RoundedCornerShape(32.dp))
+                .background(Palette.Surface)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Settings", color = Palette.Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(20.dp))
+            Text("Grid", color = Palette.NavIdle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (option in Puzzle.sizes) {
+                    ChoiceChip("$option×$option", option == size) { if (option != size) onChange(option, difficulty) }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Text("Difficulty", color = Palette.NavIdle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (option in Difficulty.entries) {
+                    ChoiceChip(option.name, option == difficulty) { if (option != difficulty) onChange(size, option) }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            ChoiceChip("Random", difficulty == null, Icons.Rounded.Shuffle) { if (difficulty != null) onChange(size, null) }
+        }
+    }
+}
+
+@Composable
+private fun ChoiceChip(label: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
+    val color = if (selected) Color.White else Palette.Ink
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) Palette.Ink else Palette.Chip)
+            .selectable(selected = selected, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(label, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+fun puzzleLabel(puzzle: Puzzle): String = "${puzzle.size}×${puzzle.size}" + (puzzle.difficulty?.let { " · ${it.name}" } ?: "")
 
 fun formatTime(ms: Long): String {
     val seconds = ms / 1000
