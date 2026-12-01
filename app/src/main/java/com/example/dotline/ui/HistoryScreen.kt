@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SwipeToDismissBox
@@ -73,7 +72,9 @@ fun HistoryScreen(
     onShare: (HistoryEntry) -> Unit,
     onDelete: (HistoryEntry) -> Unit,
     onRestore: (HistoryEntry) -> Unit,
-    onBack: () -> Unit,
+    onPlay: () -> Unit,
+    onScan: () -> Unit,
+    from: Screen,
 ) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
@@ -105,7 +106,7 @@ fun HistoryScreen(
             if (entries.isEmpty()) {
                 Text("No solved puzzles yet", color = Palette.Muted, fontSize = 16.sp)
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 120.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 130.dp)) {
                 for ((day, dayEntries) in days) {
                     item(key = "day-$day") {
                         val label = when (day) {
@@ -221,9 +222,7 @@ fun HistoryScreen(
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .safeDrawingPadding()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             AnimatedVisibility(
@@ -233,7 +232,7 @@ fun HistoryScreen(
             ) {
                 Row(
                     Modifier
-                        .padding(bottom = 12.dp)
+                        .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
                         .fillMaxWidth()
                         .shadow(12.dp, RoundedCornerShape(50), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
                         .clip(RoundedCornerShape(50))
@@ -257,7 +256,7 @@ fun HistoryScreen(
                     )
                 }
             }
-            BottomPill("Play", Icons.Rounded.PlayArrow, onBack)
+            BottomBar(active = Screen.History, from = from, onHistory = {}, onPlay = onPlay, onScan = onScan)
         }
 
         AnimatedVisibility(preview != null, enter = fadeIn(tween(200))) {
