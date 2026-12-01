@@ -12,8 +12,14 @@ object DifficultyGrader {
         val position = IntArray(level.cellCount)
         level.solution.forEachIndexed { index, cell -> position[cell] = index }
         val checkpoints = level.numbers.keys.map { position[it] }.toSortedSet()
+        val limit = when (target) {
+            Difficulty.Easy -> level.cellCount / 3
+            Difficulty.Medium -> level.cellCount / 4
+            Difficulty.Hard -> level.cellCount
+        }
         var current = level
         while (true) {
+            if (current.maxNumber > limit) return null
             val result = grade(current)
             if (result.difficulty == target) return current
             if (result.difficulty < target) return null
@@ -75,7 +81,7 @@ object DifficultyGrader {
             }
             val difficulty = when {
                 guesses > 0 || planningSteps >= (total - 1) * 0.15 -> Difficulty.Hard
-                planningSteps > 0 -> Difficulty.Medium
+                planningSteps > (total - 1) * 0.05 -> Difficulty.Medium
                 else -> Difficulty.Easy
             }
             return Result(difficulty, firstGuessTempting ?: firstPlanTempting)

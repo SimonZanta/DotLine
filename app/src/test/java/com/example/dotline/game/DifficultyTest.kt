@@ -48,4 +48,11 @@ class DifficultyTest {
 
         assertTrue(easy > hard + 3)
     }
+
+    @Test
+    fun easyLevelsNumberAtMostAThirdOfTheCells() {
+        val counts = (1..15).map { LevelGenerator.generate(7, Random(it.toLong()), Difficulty.Easy).maxNumber }
+
+        assertTrue(counts.all { it <= 49 / 3 })
+    }
 }
