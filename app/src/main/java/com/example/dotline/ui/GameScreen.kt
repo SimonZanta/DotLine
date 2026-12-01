@@ -267,7 +267,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             }
 
             Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
                 for (option in Puzzle.sizes) {
                     val selected = option == puzzle.size
                     Text(
