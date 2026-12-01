@@ -319,16 +319,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                 PillButton("Share", enabled = current != null, icon = Icons.Rounded.Share) { share(puzzle.copy(friendTimeMs = null), Screen.Game) }
             }
 
-            Spacer(Modifier.height(24.dp))
-            if (!solved) {
-                Text(
-                    "Connect the dots in order and fill every cell",
-                    color = Palette.Muted,
-                    fontSize = 15.sp,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Spacer(Modifier.height(130.dp))
+            Spacer(Modifier.height(100.dp))
         }
 
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
