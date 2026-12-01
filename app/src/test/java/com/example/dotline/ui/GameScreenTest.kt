@@ -73,6 +73,14 @@ class GameScreenTest {
         repeat(5) { rule.mainClock.advanceTimeByFrame() }
     }
 
+    private fun levelFor(size: Int, nth: Int = 1): Level {
+        val base = Random(42)
+        val seeds = Puzzle.sizes.associateWith { Random(base.nextLong()) }.getValue(size)
+        var seed = 0L
+        repeat(nth) { seed = seeds.nextLong() }
+        return LevelGenerator.generate(size, Random(seed))
+    }
+
     private fun historyRow() = rule.onNodeWithText("· 5×5", substring = true)
 
     private fun tapHistoryRow() {
@@ -107,7 +115,7 @@ class GameScreenTest {
 
     @Test
     fun drawingTheSolutionSolvesTheLevelAndOpensTheNextOne() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
 
@@ -127,7 +135,7 @@ class GameScreenTest {
 
     @Test
     fun leavingACellEmptyDoesNotSolveTheLevel() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
 
@@ -138,7 +146,7 @@ class GameScreenTest {
 
     @Test
     fun afterClearTheLastStepAloneDoesNotSolve() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
 
@@ -151,7 +159,7 @@ class GameScreenTest {
 
     @Test
     fun timerIsHiddenUntilTappedAndHidesOnSecondTap() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, listOf(level.solution.first()))
@@ -183,7 +191,7 @@ class GameScreenTest {
 
     @Test
     fun timerStartsOnTheFirstMoveNotWhenThePuzzleAppears() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         ShadowSystemClock.advanceBy(Duration.ofSeconds(5))
@@ -199,7 +207,7 @@ class GameScreenTest {
 
     @Test
     fun hintSecondsAreAddedOnlyAtTheEnd() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
 
@@ -216,7 +224,7 @@ class GameScreenTest {
 
     @Test
     fun timerPausesWhileTheAppIsInTheBackground() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, listOf(level.solution.first()))
@@ -234,7 +242,7 @@ class GameScreenTest {
 
     @Test
     fun usingHintsSolvesTheLevelAndCountsThem() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
 
@@ -247,9 +255,7 @@ class GameScreenTest {
 
     @Test
     fun pickingASizeStartsAPuzzleOfThatSize() {
-        val seeds = Random(42)
-        seeds.nextLong()
-        val level = LevelGenerator.generate(7, Random(seeds.nextLong()))
+        val level = levelFor(7)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
 
@@ -262,7 +268,7 @@ class GameScreenTest {
 
     @Test
     fun solvedPuzzleIsInHistoryAndReplayGivesTheSamePuzzle() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
@@ -298,7 +304,7 @@ class GameScreenTest {
 
     @Test
     fun replayingAPuzzleSelectsItsSize() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
@@ -319,7 +325,7 @@ class GameScreenTest {
 
     @Test
     fun newPuzzleAfterReplayKeepsTheReplayedSize() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
@@ -341,7 +347,7 @@ class GameScreenTest {
 
     @Test
     fun popupReplayStartsTheSamePuzzleAgain() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
@@ -357,7 +363,7 @@ class GameScreenTest {
 
     @Test
     fun popupShareOpensTheQrOfTheSolvedPuzzle() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
@@ -369,7 +375,7 @@ class GameScreenTest {
 
     @Test
     fun popupBlocksTheBoardUntilNextLevel() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
@@ -382,7 +388,7 @@ class GameScreenTest {
 
     @Test
     fun holdingAHistoryRowShowsThePuzzleUntilReleased() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
@@ -413,7 +419,7 @@ class GameScreenTest {
 
     @Test
     fun sharingFromHistoryShowsThatPuzzleAndBackReturnsToHistory() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
@@ -434,7 +440,7 @@ class GameScreenTest {
 
     @Test
     fun historyGroupsTodaysGamesUnderToday() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
@@ -449,7 +455,7 @@ class GameScreenTest {
 
     @Test
     fun swipingAHistoryEntryLeftDeletesIt() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
@@ -470,7 +476,7 @@ class GameScreenTest {
 
     @Test
     fun undoRightAfterSwipingBringsTheEntryBack() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
@@ -494,7 +500,7 @@ class GameScreenTest {
 
     @Test
     fun popupHistoryButtonOpensHistory() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
@@ -506,7 +512,7 @@ class GameScreenTest {
 
     @Test
     fun quickShortSwipeDoesNotDeleteAHistoryEntry() {
-        val level = LevelGenerator.generate(5, Random(Random(42).nextLong()))
+        val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)

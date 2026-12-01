@@ -87,6 +87,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.dotline.game.PuzzlePreparer
+import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 enum class Screen { Game, History, Share, Scan }
@@ -94,7 +97,10 @@ enum class Screen { Game, History, Share, Scan }
 @Composable
 fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
     var levelNumber by remember { mutableIntStateOf(prefs.getInt("level", 1)) }
-    var puzzle by remember { mutableStateOf(Puzzle(prefs.getInt("size", 5), random.nextLong())) }
+    val scope = rememberCoroutineScope()
+    val preparer = remember { PuzzlePreparer(scope, random) }
+    var puzzle by remember { mutableStateOf(prefs.getInt("size", 5).let { Puzzle(it, preparer.nextSeed(it)) }) }
+    var taken by remember { mutableStateOf<PuzzlePreparer.Prepared?>(null) }
     var loads by remember { mutableIntStateOf(0) }
     var progress by remember { mutableStateOf<Progress?>(null) }
     var history by remember { mutableStateOf(History.decode(prefs.getString("history", "") ?: "")) }
@@ -114,7 +120,10 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
 
     LaunchedEffect(puzzle, loads) {
         progress = null
-        val level = withContext(Dispatchers.Default) { LevelGenerator.generate(puzzle.size, Random(puzzle.seed)) }
+        val level = taken?.takeIf { it.puzzle == puzzle }?.level
+            ?: withContext(Dispatchers.Default) { LevelGenerator.generate(puzzle.size, Random(puzzle.seed)) }
+        taken = null
+        preparer.start(puzzle.size)
         if (BuildConfig.DEBUG) Log.d("Dotline", "puzzle=${puzzle.code} solution=${level.solution.joinToString(",")}")
         progress = Progress(level)
         elapsed = 0
@@ -146,6 +155,15 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
         puzzle = next
         loads++
         prefs.edit { putInt("size", next.size) }
+    }
+
+    fun loadNew(size: Int) {
+        progress = null
+        scope.launch {
+            val prepared = preparer.take(size)
+            taken = prepared
+            load(prepared.puzzle)
+        }
     }
 
     fun update(next: Progress) {
@@ -279,7 +297,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                             .clip(RoundedCornerShape(50))
                             .background(if (selected) Palette.Ink else Palette.Chip)
                             .selectable(selected = selected) {
-                                load(if (puzzle.daily) Puzzle.daily(LocalDate.now(), option) else Puzzle(option, random.nextLong()))
+                                if (puzzle.daily) load(Puzzle.daily(LocalDate.now(), option)) else loadNew(option)
                             }
                             .padding(horizontal = 18.dp, vertical = 8.dp),
                     )
@@ -315,7 +333,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                PillButton("New", enabled = true, icon = Icons.Rounded.Add) { load(Puzzle(puzzle.size, random.nextLong())) }
+                PillButton("New", enabled = true, icon = Icons.Rounded.Add) { loadNew(puzzle.size) }
                 PillButton("Share", enabled = current != null, icon = Icons.Rounded.Share) { share(puzzle.copy(friendTimeMs = null), Screen.Game) }
             }
 
@@ -391,7 +409,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                             .clickable {
                                 levelNumber++
                                 prefs.edit { putInt("level", levelNumber) }
-                                load(Puzzle(puzzle.size, random.nextLong()))
+                                loadNew(puzzle.size)
                             }
                             .padding(vertical = 16.dp),
                     )
