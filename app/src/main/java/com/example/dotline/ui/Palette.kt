@@ -7,6 +7,7 @@ object Palette {
     val Surface = Color(0xFFFFFFFF)
     val Ink = Color(0xFF3F3D56)
     val Muted = Color(0xFF9A95A8)
+    val NavIdle = Color(0xFF6E6982)
     val GridLine = Color(0xFFEEE8E1)
     val Chip = Color(0xFFEDE6F3)
     val Shadow = Color(0xFFB9AFA3)

@@ -271,7 +271,7 @@ class GameScreenTest {
         rule.mainClock.advanceTimeBy(1_000)
 
         tap("History")
-        waitForText("Play")
+        waitForText("Today")
         val saved = History.decode(prefs.getString("history", "")!!).single()
         assertEquals(level.numbers, saved.numbers)
         assertEquals(level.walls, saved.walls)
@@ -308,7 +308,7 @@ class GameScreenTest {
         tap("7×7")
         waitForBoard(7)
         tap("History")
-        waitForText("Play")
+        waitForText("Today")
 
         tapHistoryRow()
         waitForBoard(5)
@@ -329,7 +329,7 @@ class GameScreenTest {
         tap("7×7")
         waitForBoard(7)
         tap("History")
-        waitForText("Play")
+        waitForText("Today")
         tapHistoryRow()
         waitForBoard(5)
 
@@ -390,7 +390,7 @@ class GameScreenTest {
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
         tap("History")
-        waitForText("Play")
+        waitForText("Today")
 
         historyRow().performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(400)
@@ -407,7 +407,7 @@ class GameScreenTest {
             rule.mainClock.advanceTimeByFrame()
             rule.onAllNodesWithContentDescription("5×5 board").fetchSemanticsNodes().isEmpty()
         }
-        rule.onNodeWithText("History").assertExists()
+        rule.onNodeWithText("Today").assertExists()
     }
 
 
@@ -423,13 +423,13 @@ class GameScreenTest {
         tap("7×7")
         waitForBoard(7)
         tap("History")
-        waitForText("Play")
+        waitForText("Today")
 
         tapIcon("Share")
         waitForText("5×5 puzzle")
         tap("Back")
 
-        waitForText("Play")
+        waitForText("Today")
     }
 
     @Test
@@ -562,15 +562,27 @@ class GameScreenTest {
     }
 
     @Test
-    fun backButtonOnScanReturnsToTheGame() {
+    fun playInTheBarOnScanReturnsToTheGame() {
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
-        tapIcon("Scan")
-        waitForText("Scan")
+        tap("Scan")
+        waitForText("Dotline needs the camera to scan a friend's puzzle")
 
-        tap("Back")
+        tap("Play")
 
         waitForBoard()
-        rule.onNodeWithText("Scan").assertDoesNotExist()
+        rule.onNodeWithText("Dotline needs the camera to scan a friend's puzzle").assertDoesNotExist()
+    }
+
+    @Test
+    fun barOnScanOpensHistory() {
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        tap("Scan")
+        waitForText("Dotline needs the camera to scan a friend's puzzle")
+
+        tap("History")
+
+        waitForText("No solved puzzles yet")
     }
 }

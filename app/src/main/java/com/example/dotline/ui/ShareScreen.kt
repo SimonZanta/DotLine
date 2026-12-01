@@ -11,6 +11,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -124,7 +125,7 @@ fun ShareScreen(puzzle: Puzzle, onBack: () -> Unit) {
 }
 
 @Composable
-fun ScanScreen(onScanned: (Puzzle) -> Unit, onBack: () -> Unit) {
+fun ScanScreen(onScanned: (Puzzle) -> Unit, onHistory: () -> Unit, onPlay: () -> Unit, from: Screen) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnScanned by rememberUpdatedState(onScanned)
@@ -136,77 +137,78 @@ fun ScanScreen(onScanned: (Puzzle) -> Unit, onBack: () -> Unit) {
         if (!granted) launcher.launch(Manifest.permission.CAMERA)
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Palette.Background)
-            .safeDrawingPadding()
-            .padding(horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.height(20.dp))
-        Text("Scan", color = Palette.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(32.dp))
-        if (granted) {
-            val cameraProvider = remember { ProcessCameraProvider.getInstance(context) }
-            val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
-            DisposableEffect(Unit) {
-                onDispose {
-                    cameraProvider.get().unbindAll()
-                    analysisExecutor.shutdown()
+    Box(Modifier.fillMaxSize().background(Palette.Background)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(20.dp))
+            Text("Scan", color = Palette.Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(32.dp))
+            if (granted) {
+                val cameraProvider = remember { ProcessCameraProvider.getInstance(context) }
+                val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+                DisposableEffect(Unit) {
+                    onDispose {
+                        cameraProvider.get().unbindAll()
+                        analysisExecutor.shutdown()
+                    }
                 }
+                AndroidView(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(28.dp)),
+                    factory = { viewContext ->
+                        val previewView = PreviewView(viewContext)
+                        val done = AtomicBoolean(false)
+                        cameraProvider.addListener({
+                            val preview = Preview.Builder().build()
+                            preview.surfaceProvider = previewView.surfaceProvider
+                            val analysis = ImageAnalysis.Builder()
+                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                .build()
+                            analysis.setAnalyzer(analysisExecutor) { image ->
+                                val plane = image.planes[0]
+                                val bytes = ByteArray(plane.buffer.remaining())
+                                plane.buffer.get(bytes)
+                                val source = PlanarYUVLuminanceSource(bytes, plane.rowStride, image.height, 0, 0, image.width, image.height, false)
+                                val text = try {
+                                    QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text
+                                } catch (e: ReaderException) {
+                                    null
+                                }
+                                image.close()
+                                val scanned = text?.let { Puzzle.fromCode(it) }
+                                if (scanned != null && done.compareAndSet(false, true)) {
+                                    ContextCompat.getMainExecutor(viewContext).execute { currentOnScanned(scanned) }
+                                }
+                            }
+                            val provider = cameraProvider.get()
+                            provider.unbindAll()
+                            provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                        }, ContextCompat.getMainExecutor(viewContext))
+                        previewView
+                    },
+                )
+                Spacer(Modifier.height(24.dp))
+                Text("Point the camera at a Dotline QR code", color = Palette.Muted, fontSize = 15.sp, textAlign = TextAlign.Center)
+            } else {
+                Text(
+                    "Dotline needs the camera to scan a friend's puzzle",
+                    color = Palette.Muted,
+                    fontSize = 15.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(16.dp))
+                PillButton("Allow camera", enabled = true) { launcher.launch(Manifest.permission.CAMERA) }
             }
-            AndroidView(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(28.dp)),
-                factory = { viewContext ->
-                    val previewView = PreviewView(viewContext)
-                    val done = AtomicBoolean(false)
-                    cameraProvider.addListener({
-                        val preview = Preview.Builder().build()
-                        preview.surfaceProvider = previewView.surfaceProvider
-                        val analysis = ImageAnalysis.Builder()
-                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                            .build()
-                        analysis.setAnalyzer(analysisExecutor) { image ->
-                            val plane = image.planes[0]
-                            val bytes = ByteArray(plane.buffer.remaining())
-                            plane.buffer.get(bytes)
-                            val source = PlanarYUVLuminanceSource(bytes, plane.rowStride, image.height, 0, 0, image.width, image.height, false)
-                            val text = try {
-                                QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text
-                            } catch (e: ReaderException) {
-                                null
-                            }
-                            image.close()
-                            val scanned = text?.let { Puzzle.fromCode(it) }
-                            if (scanned != null && done.compareAndSet(false, true)) {
-                                ContextCompat.getMainExecutor(viewContext).execute { currentOnScanned(scanned) }
-                            }
-                        }
-                        val provider = cameraProvider.get()
-                        provider.unbindAll()
-                        provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-                    }, ContextCompat.getMainExecutor(viewContext))
-                    previewView
-                },
-            )
-            Spacer(Modifier.height(24.dp))
-            Text("Point the camera at a Dotline QR code", color = Palette.Muted, fontSize = 15.sp, textAlign = TextAlign.Center)
-        } else {
-            Text(
-                "Dotline needs the camera to scan a friend's puzzle",
-                color = Palette.Muted,
-                fontSize = 15.sp,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(16.dp))
-            PillButton("Allow camera", enabled = true) { launcher.launch(Manifest.permission.CAMERA) }
         }
-        Spacer(Modifier.weight(1f))
-        BottomPill("Back", Icons.AutoMirrored.Rounded.ArrowBack, onBack)
-        Spacer(Modifier.height(16.dp))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            BottomBar(active = Screen.Scan, from = from, onHistory = onHistory, onPlay = onPlay, onScan = {})
+        }
     }
 }

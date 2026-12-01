@@ -80,6 +80,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.width
 import java.time.LocalDate
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import kotlin.random.Random
 
 enum class Screen { Game, History, Share, Scan }
@@ -94,6 +101,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
     var screen by remember { mutableStateOf(Screen.Game) }
     var sharing by remember { mutableStateOf(puzzle) }
     var shareBackTo by remember { mutableStateOf(Screen.Game) }
+    var lastTab by remember { mutableStateOf(Screen.Game) }
     var elapsed by remember { mutableLongStateOf(0L) }
     var hints by remember { mutableIntStateOf(0) }
     var started by remember { mutableStateOf(false) }
@@ -155,7 +163,12 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
         screen = Screen.Share
     }
 
-    BackHandler(enabled = screen != Screen.Game) { screen = if (screen == Screen.Share) shareBackTo else Screen.Game }
+    fun go(to: Screen) {
+        lastTab = screen
+        screen = to
+    }
+
+    BackHandler(enabled = screen != Screen.Game) { go(if (screen == Screen.Share) shareBackTo else Screen.Game) }
 
     when (screen) {
         Screen.History -> {
@@ -163,7 +176,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                 entries = history,
                 onReplay = { entry ->
                     load(Puzzle(entry.size, entry.seed, daily = entry.daily))
-                    screen = Screen.Game
+                    go(Screen.Game)
                 },
                 onShare = { entry -> share(Puzzle(entry.size, entry.seed, friendTimeMs = entry.timeMs), Screen.History) },
                 onDelete = { entry ->
@@ -174,7 +187,9 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                     history = (history + entry).sortedBy { it.finishedAt }
                     prefs.edit { putString("history", History.encode(history)) }
                 },
-                onBack = { screen = Screen.Game },
+                onPlay = { go(Screen.Game) },
+                onScan = { go(Screen.Scan) },
+                from = lastTab,
             )
             return
         }
@@ -186,9 +201,11 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             ScanScreen(
                 onScanned = { scanned ->
                     load(scanned)
-                    screen = Screen.Game
+                    go(Screen.Game)
                 },
-                onBack = { screen = Screen.Game },
+                onHistory = { go(Screen.History) },
+                onPlay = { go(Screen.Game) },
+                from = lastTab,
             )
             return
         }
@@ -300,7 +317,6 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PillButton("New", enabled = true, icon = Icons.Rounded.Add) { load(Puzzle(puzzle.size, random.nextLong())) }
                 PillButton("Share", enabled = current != null, icon = Icons.Rounded.Share) { share(puzzle.copy(friendTimeMs = null), Screen.Game) }
-                PillButton("Scan", enabled = true, icon = Icons.Rounded.QrCodeScanner) { screen = Screen.Scan }
             }
 
             Spacer(Modifier.height(24.dp))
@@ -312,16 +328,17 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                     textAlign = TextAlign.Center,
                 )
             }
-            Spacer(Modifier.height(110.dp))
+            Spacer(Modifier.height(130.dp))
         }
 
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .safeDrawingPadding()
-                .padding(bottom = 16.dp)
-        ) {
-            BottomPill("History", Icons.Rounded.History) { screen = Screen.History }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            BottomBar(
+                active = Screen.Game,
+                from = lastTab,
+                onHistory = { go(Screen.History) },
+                onPlay = { go(Screen.Game) },
+                onScan = { go(Screen.Scan) },
+            )
         }
 
         AnimatedVisibility(solved, enter = fadeIn(tween(300)), exit = fadeOut(tween(200))) {
@@ -396,7 +413,7 @@ fun GameScreen(prefs: SharedPreferences, random: Random = Random.Default) {
                             PillButton("Share", enabled = true, icon = Icons.Rounded.Share) { share(puzzle.copy(friendTimeMs = shownTime), Screen.Game) }
                         }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            PillButton("History", enabled = true, icon = Icons.Rounded.History) { screen = Screen.History }
+                            PillButton("History", enabled = true, icon = Icons.Rounded.History) { go(Screen.History) }
                         }
                     }
                 }
@@ -424,6 +441,71 @@ fun PillButton(label: String, enabled: Boolean, icon: ImageVector? = null, onCli
         }
     }
 }
+
+@Composable
+fun BottomBar(active: Screen, from: Screen, onHistory: () -> Unit, onPlay: () -> Unit, onScan: () -> Unit) {
+    val items = listOf(
+        NavItem("History", Icons.Rounded.History, Screen.History, onHistory),
+        NavItem("Play", Icons.Rounded.PlayArrow, Screen.Game, onPlay),
+        NavItem("Scan", Icons.Rounded.QrCodeScanner, Screen.Scan, onScan),
+    )
+    val activeIndex = items.indexOfFirst { it.screen == active }
+    val fromIndex = items.indexOfFirst { it.screen == from }.takeIf { it >= 0 } ?: activeIndex
+    val bubble = remember { Animatable(fromIndex.toFloat()) }
+    LaunchedEffect(activeIndex) { bubble.animateTo(activeIndex.toFloat(), tween(350)) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val slot = maxWidth / items.size
+        Row(
+            Modifier
+                .padding(top = 22.dp)
+                .fillMaxWidth()
+                .shadow(16.dp, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), ambientColor = Palette.Shadow, spotColor = Palette.Shadow)
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(Palette.Surface)
+                .navigationBarsPadding()
+                .height(72.dp),
+        ) {
+            for (item in items) {
+                val isActive = item.screen == active
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable(onClick = item.onClick)
+                        .padding(bottom = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    if (!isActive) {
+                        Icon(item.icon, contentDescription = null, tint = Palette.NavIdle, modifier = Modifier.size(26.dp))
+                    }
+                    Text(
+                        item.label,
+                        color = if (isActive) Palette.Ink else Palette.NavIdle,
+                        fontSize = 12.sp,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+        Box(
+            Modifier
+                .offset(x = slot * (bubble.value + 0.5f) - 30.dp)
+                .size(60.dp)
+                .shadow(10.dp, CircleShape, ambientColor = Palette.Ink, spotColor = Palette.Ink)
+                .clip(CircleShape)
+                .background(Palette.Background)
+                .padding(5.dp)
+                .clip(CircleShape)
+                .background(Palette.Ink),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(items[activeIndex].icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+        }
+    }
+}
+
+private data class NavItem(val label: String, val icon: ImageVector, val screen: Screen, val onClick: () -> Unit)
 
 @Composable
 fun BottomPill(label: String, icon: ImageVector, onClick: () -> Unit) {
