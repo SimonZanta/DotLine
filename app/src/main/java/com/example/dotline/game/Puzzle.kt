@@ -8,12 +8,10 @@ data class Puzzle(val size: Int, val seed: Long, val daily: Boolean = false, val
     val code: String get() = if (friendTimeMs == null) "dotline:$size:$seed" else "dotline:$size:$seed:$friendTimeMs"
 
     companion object {
-        val sizes = listOf(5, 6, 7, 8)
+        val sizes = listOf(5, 6, 7)
 
-        fun daily(date: LocalDate): Puzzle {
-            val size = listOf(5, 5, 6, 6, 7, 7, 8)[date.dayOfWeek.value - 1]
-            return Puzzle(size, Random(date.toEpochDay()).nextLong(), daily = true)
-        }
+        fun daily(date: LocalDate, size: Int): Puzzle =
+            Puzzle(size, Random(date.toEpochDay() * 10 + size).nextLong(), daily = true)
 
         fun fromCode(text: String): Puzzle? {
             val parts = text.trim().split(":")
