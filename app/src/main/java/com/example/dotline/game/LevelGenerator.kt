@@ -4,7 +4,15 @@ import kotlin.random.Random
 
 object LevelGenerator {
 
-    fun generate(size: Int, random: Random): Level {
+    fun generate(size: Int, random: Random, difficulty: Difficulty? = null): Level {
+        while (true) {
+            val level = uniqueLevel(size, random)
+            if (difficulty == null) return level
+            DifficultyGrader.reach(level, difficulty)?.let { return it }
+        }
+    }
+
+    private fun uniqueLevel(size: Int, random: Random): Level {
         val path = randomHamiltonianPath(size, random)
         val last = path.size - 1
         val positionInPath = IntArray(path.size)
