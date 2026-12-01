@@ -198,7 +198,7 @@ fun HistoryScreen(
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
-                                        Instant.ofEpochMilli(entry.finishedAt).atZone(zone).format(timeFormat) + " · ${entry.size}×${entry.size}" + if (entry.daily) " · Daily" else "",
+                                        Instant.ofEpochMilli(entry.finishedAt).atZone(zone).format(timeFormat) + " · ${entry.size}×${entry.size}" + (entry.difficulty?.let { " · ${it.name}" } ?: "") + if (entry.daily) " · Daily" else "",
                                         color = Palette.Muted,
                                         fontSize = 13.sp,
                                     )

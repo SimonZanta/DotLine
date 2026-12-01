@@ -16,12 +16,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.dotline.game.Difficulty
 import com.example.dotline.game.History
 import com.example.dotline.game.Level
 import com.example.dotline.game.LevelGenerator
@@ -73,12 +76,21 @@ class GameScreenTest {
         repeat(5) { rule.mainClock.advanceTimeByFrame() }
     }
 
-    private fun levelFor(size: Int, nth: Int = 1): Level {
+    private fun levelFor(size: Int, nth: Int = 1, difficulty: Difficulty = Difficulty.Medium): Level {
         val base = Random(42)
-        val seeds = Puzzle.sizes.associateWith { Random(base.nextLong()) }.getValue(size)
+        val kinds = Puzzle.sizes.flatMap { s -> Difficulty.entries.map { s to it } }
+        val seeds = kinds.associateWith { Random(base.nextLong()) }.getValue(size to difficulty)
         var seed = 0L
         repeat(nth) { seed = seeds.nextLong() }
-        return LevelGenerator.generate(size, Random(seed))
+        return LevelGenerator.generate(size, Random(seed), difficulty)
+    }
+
+    private fun pickInSettings(vararg choices: String) {
+        tapIcon("Settings")
+        waitForText("Settings")
+        for (choice in choices) tap(choice)
+        rule.onRoot().performTouchInput { click(Offset(10f, 10f)) }
+        rule.mainClock.advanceTimeBy(500)
     }
 
     private fun historyRow() = rule.onNodeWithText("· 5×5", substring = true)
@@ -259,7 +271,7 @@ class GameScreenTest {
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
 
-        tap("7×7")
+        pickInSettings("7×7")
         waitForBoard(7)
         drag(level, level.solution)
 
@@ -311,7 +323,7 @@ class GameScreenTest {
         tap("Next level")
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
-        tap("7×7")
+        pickInSettings("7×7")
         waitForBoard(7)
         tap("History")
         waitForText("Today")
@@ -319,8 +331,7 @@ class GameScreenTest {
         tapHistoryRow()
         waitForBoard(5)
 
-        rule.onNodeWithText("5×5").assertIsSelected()
-        rule.onNodeWithText("7×7").assertIsNotSelected()
+        rule.onNodeWithText("5×5 · Medium").assertExists()
     }
 
     @Test
@@ -332,7 +343,7 @@ class GameScreenTest {
         tap("Next level")
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
-        tap("7×7")
+        pickInSettings("7×7")
         waitForBoard(7)
         tap("History")
         waitForText("Today")
@@ -342,7 +353,7 @@ class GameScreenTest {
         tapIcon("New")
 
         waitForBoard(5)
-        rule.onNodeWithText("5×5").assertIsSelected()
+        rule.onNodeWithText("5×5 · Medium").assertExists()
     }
 
     @Test
@@ -374,16 +385,22 @@ class GameScreenTest {
     }
 
     @Test
-    fun popupBlocksTheBoardUntilNextLevel() {
+    fun tappingOutsideTheResultShowsTheSolvedBoardAndTappingTheBoardBringsItBack() {
         val level = levelFor(5)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         drag(level, level.solution)
-
-        tap("7×7")
-
         rule.onNodeWithText("Solved!").assertExists()
-        rule.onAllNodesWithText("5×5").onFirst().assertIsSelected()
+
+        rule.onRoot().performTouchInput { click(Offset(10f, 10f)) }
+        rule.waitUntil(5_000) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.onAllNodesWithText("Solved!").fetchSemanticsNodes().isEmpty()
+        }
+
+        rule.onNodeWithText("Settings").assertDoesNotExist()
+        rule.onNodeWithTag("board").performTouchInput { click(center) }
+        waitForText("Solved!")
     }
 
     @Test
@@ -400,12 +417,12 @@ class GameScreenTest {
 
         historyRow().performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(400)
-        rule.onAllNodesWithText("5×5 · ", substring = true).assertCountEquals(0)
+        rule.onAllNodesWithText("5×5 · 0:", substring = true).assertCountEquals(0)
         rule.mainClock.advanceTimeBy(200)
         repeat(20) {
-            if (rule.onAllNodesWithText("5×5 · ", substring = true).fetchSemanticsNodes().isEmpty()) rule.mainClock.advanceTimeByFrame()
+            if (rule.onAllNodesWithText("5×5 · 0:", substring = true).fetchSemanticsNodes().isEmpty()) rule.mainClock.advanceTimeByFrame()
         }
-        rule.onNodeWithText("5×5 · ", substring = true).assertExists()
+        rule.onNodeWithText("5×5 · 0:", substring = true).assertExists()
         waitForBoard()
         historyRow().performTouchInput { up() }
 
@@ -426,7 +443,7 @@ class GameScreenTest {
         tap("Next level")
         waitForBoard()
         rule.mainClock.advanceTimeBy(1_000)
-        tap("7×7")
+        pickInSettings("7×7")
         waitForBoard(7)
         tap("History")
         waitForText("Today")
@@ -535,18 +552,18 @@ class GameScreenTest {
 
     @Test
     fun dailyPuzzleIsPlayableAndMarkedDailyInHistory() {
-        val daily = Puzzle.daily(LocalDate.now(), 6)
-        val level = LevelGenerator.generate(daily.size, Random(daily.seed))
+        val daily = Puzzle.daily(LocalDate.now(), 6, Difficulty.Medium)
+        val level = LevelGenerator.generate(daily.size, Random(daily.seed), daily.difficulty)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
-        tap("6×6")
+        pickInSettings("6×6")
         waitForBoard(6)
 
         tapIcon("Daily")
         waitForText("Daily puzzle")
         waitForBoard(6)
         drag(level, level.solution)
-        rule.onNodeWithText("6×6 · Daily", substring = true).assertExists()
+        rule.onNodeWithText("6×6 · Medium · Daily", substring = true).assertExists()
         rule.onAllNodesWithContentDescription("History").onLast().performClick()
 
         waitForText("· Daily", substring = true)
@@ -555,18 +572,18 @@ class GameScreenTest {
 
     @Test
     fun pickingASizeDuringTheDailyOpensThatSizesDaily() {
-        val daily7 = Puzzle.daily(LocalDate.now(), 7)
-        val level = LevelGenerator.generate(7, Random(daily7.seed))
+        val daily7 = Puzzle.daily(LocalDate.now(), 7, Difficulty.Medium)
+        val level = LevelGenerator.generate(7, Random(daily7.seed), daily7.difficulty)
         rule.setContent { GameScreen(prefs, Random(42)) }
         waitForBoard()
         tapIcon("Daily")
         waitForText("Daily puzzle")
 
-        tap("7×7")
+        pickInSettings("7×7")
         waitForBoard(7)
         drag(level, level.solution)
 
-        rule.onNodeWithText("7×7 · Daily", substring = true).assertExists()
+        rule.onNodeWithText("7×7 · Medium · Daily", substring = true).assertExists()
     }
 
 
@@ -606,5 +623,56 @@ class GameScreenTest {
         tap("History")
 
         waitForText("No solved puzzles yet")
+    }
+
+    @Test
+    fun settingsStartAPuzzleOfTheChosenSizeAndDifficulty() {
+        val level = levelFor(6, difficulty = Difficulty.Hard)
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+
+        pickInSettings("6×6", "Hard")
+        waitForBoard(6)
+        rule.onNodeWithText("6×6 · Hard").assertExists()
+        drag(level, level.solution)
+
+        rule.onNodeWithText("Solved!").assertExists()
+        assertEquals("Hard", prefs.getString("difficulty", null))
+    }
+
+    @Test
+    fun randomDifficultyShowsTheDifficultyItPicked() {
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+
+        pickInSettings("Random")
+        rule.waitUntil(5_000) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.onAllNodesWithContentDescription("Random difficulty").fetchSemanticsNodes().isNotEmpty()
+        }
+        waitForBoard()
+
+        val shown = Difficulty.entries.filter { rule.onAllNodesWithText("5×5 · ${it.name}").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, shown.size)
+        assertEquals("Random", prefs.getString("difficulty", null))
+    }
+
+    @Test
+    fun changingASettingStartsANewPuzzleRightAwayAndKeepsSettingsOpen() {
+        val level = levelFor(5, difficulty = Difficulty.Easy)
+        rule.setContent { GameScreen(prefs, Random(42)) }
+        waitForBoard()
+        tapIcon("Settings")
+        waitForText("Settings")
+
+        tap("Easy")
+        waitForText("5×5 · Easy")
+
+        rule.onNodeWithText("Settings").assertExists()
+        rule.onRoot().performTouchInput { click(Offset(10f, 10f)) }
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Settings").assertDoesNotExist()
+        drag(level, level.solution)
+        rule.onNodeWithText("Solved!").assertExists()
     }
 }
