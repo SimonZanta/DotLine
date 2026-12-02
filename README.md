@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <b>A calm little puzzle game for Android.</b><br>
-  Draw one line through the numbers, fill the whole board, and enjoy the click when it all fits.
+  <b>A puzzle game for Android.</b><br>
+  Draw one line through the numbers in order and fill the whole board.
 </p>
 
 <p align="center">
@@ -13,64 +13,62 @@
 
 ## How to play
 
-1. Put your finger on **1**.
-2. Drag a line to **2**, then **3**, and so on, in order.
-3. Cover **every square** on the board on the way. Thick lines are walls you can't cross.
+1. Start on **1**.
+2. Drag through **2**, **3** and the rest, in order.
+3. Fill every square. Thick lines are walls.
 
-Made a wrong turn? Drag back over your line, or tap **Undo**. There is always exactly one way to solve each puzzle.
+To fix a mistake, drag back along your line or tap **Undo**. Every puzzle has exactly one solution.
 
-## What you'll find
+## Features
 
 <table>
   <tr>
     <td width="64"><img src="docs/images/icons/play.png" width="48" alt=""></td>
-    <td><b>Endless puzzles</b><br>A fresh board every time you tap New. You'll never run out.</td>
+    <td><b>Endless puzzles</b><br>Tap <b>+</b> for another puzzle.</td>
   </tr>
   <tr>
     <td><img src="docs/images/icons/settings.png" width="48" alt=""></td>
-    <td><b>Pick your challenge</b><br>Small, medium or large boards, and Easy, Medium or Hard. Or let the game surprise you.</td>
+    <td><b>Three sizes, three difficulties</b><br>5×5, 6×6 or 7×7 boards, on Easy, Medium or Hard. Random picks the difficulty for you.</td>
   </tr>
   <tr>
     <td><img src="docs/images/icons/daily.png" width="48" alt=""></td>
-    <td><b>Daily puzzle</b><br>A new puzzle every day, the same for everyone. Compare with friends over coffee.</td>
+    <td><b>Daily puzzle</b><br>A new puzzle each day, the same for everyone.</td>
   </tr>
   <tr>
     <td><img src="docs/images/icons/hint.png" width="48" alt=""></td>
-    <td><b>Hints when you're stuck</b><br>Each hint fills in one more square for you. No shame, just a second added to your time.</td>
+    <td><b>Hints</b><br>A hint fills in one square and adds a second to your time.</td>
   </tr>
   <tr>
     <td><img src="docs/images/icons/timer.png" width="48" alt=""></td>
-    <td><b>A timer only if you want it</b><br>Hidden until you tap the clock. It waits for your first move and pauses when you leave the app.</td>
+    <td><b>Optional timer</b><br>Tap the clock to show it. It starts on your first move and pauses when you leave the app.</td>
   </tr>
   <tr>
     <td><img src="docs/images/icons/history.png" width="48" alt=""></td>
-    <td><b>Your history</b><br>Every solved puzzle, sorted by day. Tap one to play it again, hold it for a peek, swipe it away to delete.</td>
+    <td><b>History</b><br>Your solved puzzles, grouped by day. Tap one to play it again, hold to preview it, swipe left to delete it.</td>
   </tr>
   <tr>
     <td><img src="docs/images/icons/share.png" width="48" alt=""></td>
-    <td><b>Share with friends</b><br>Show a QR code and your friend scans it in Dotline to get the very same puzzle. Share one you've solved, and your time comes along for them to beat.</td>
+    <td><b>Sharing</b><br>Show a puzzle as a QR code. A friend scans it in Dotline and gets the same puzzle, with your time if you solved it.</td>
   </tr>
 </table>
 
-## A look around
+## Screenshots
 
 <table>
   <tr>
-    <td align="center"><img src="docs/images/solved.png" alt="Solved popup" width="190"><br><sub>All done!</sub></td>
-    <td align="center"><img src="docs/images/settings.png" alt="Settings with grid size and difficulty" width="190"><br><sub>Choose size and difficulty</sub></td>
-    <td align="center"><img src="docs/images/history.png" alt="History of solved puzzles" width="190"><br><sub>Your history</sub></td>
-    <td align="center"><img src="docs/images/share.png" alt="QR code for sharing a puzzle" width="190"><br><sub>Share a puzzle</sub></td>
+    <td align="center"><img src="docs/images/solved.png" alt="Solved popup" width="190"><br><sub>Solved</sub></td>
+    <td align="center"><img src="docs/images/settings.png" alt="Settings with grid size and difficulty" width="190"><br><sub>Settings</sub></td>
+    <td align="center"><img src="docs/images/history.png" alt="History of solved puzzles" width="190"><br><sub>History</sub></td>
+    <td align="center"><img src="docs/images/share.png" alt="QR code for sharing a puzzle" width="190"><br><sub>Sharing</sub></td>
   </tr>
 </table>
 
-## Friendly by design
+## Privacy
 
-- **No ads, no account, no internet.** Dotline works offline and keeps everything on your phone.
-- **One permission:** the camera, and only when you scan a friend's puzzle.
-- **Soft colors and big buttons**, easy on the eyes and easy to tap.
+No ads, no account and no internet connection. Everything stays on your phone. The only permission is the camera, for scanning QR codes.
 
-## Free forever
+## License
 
-Dotline is free to play, and its source code is right here for anyone to read, learn from and build on. The one thing nobody may do is sell it: see the [license](LICENSE) (MIT with the Commons Clause).
+Dotline is free and its source code is public. You can read, change and share it, but not sell it. See [LICENSE](LICENSE): MIT with the Commons Clause.
 
-Ideas, bug reports and kind words are all welcome in [Issues](https://github.com/SimonZanta/DotLine/issues).
+Report bugs and suggest ideas in [Issues](https://github.com/SimonZanta/DotLine/issues).
