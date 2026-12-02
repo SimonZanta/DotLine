@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Dotline: connect the dots in order, fill every square" width="100%">
+  <img src="docs/images/banner.png" alt="Dotline" width="100%">
 </p>
 
 <p align="center">
