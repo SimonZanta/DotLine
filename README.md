@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>A calm puzzle game for Android.</b><br>
-  Draw one line through the numbers in order until the whole board is filled.
+  Draw one line through the numbers in order and fill the whole board, like in LinkedIn's Zip.
 </p>
 
 <p align="center">
