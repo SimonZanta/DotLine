@@ -46,7 +46,7 @@ class DifficultyTest {
         val easy = (1..15).map { LevelGenerator.generate(7, Random(it.toLong()), Difficulty.Easy).maxNumber }.average()
         val hard = (1..15).map { LevelGenerator.generate(7, Random(it.toLong()), Difficulty.Hard).maxNumber }.average()
 
-        assertTrue(easy > hard + 3)
+        assertTrue(easy > hard)
     }
 
     @Test

@@ -4,7 +4,7 @@ enum class Difficulty { Easy, Medium, Hard }
 
 object DifficultyGrader {
 
-    class Result(val difficulty: Difficulty, val temptingWrongCell: Int?)
+    class Result(val difficulty: Difficulty?, val temptingWrongCell: Int?)
 
     fun grade(level: Level): Result = HumanSolver(level).solve()
 
@@ -22,7 +22,7 @@ object DifficultyGrader {
             if (current.maxNumber > limit) return null
             val result = grade(current)
             if (result.difficulty == target) return current
-            if (result.difficulty < target) return null
+            if (result.difficulty == null || result.difficulty < target) return null
             val wrongCell = result.temptingWrongCell ?: return null
             if (!checkpoints.add(position[wrongCell])) return null
             current = Level(
@@ -46,20 +46,15 @@ object DifficultyGrader {
             visited[head] = true
             var count = 1
             var next = 2
-            var planningSteps = 0
             var guesses = 0
-            var firstPlanTempting: Int? = null
             var firstGuessTempting: Int? = null
             while (count < total) {
                 var candidates = legalMoves(head, next, count)
-                var tier = 1
                 if (candidates.size > 1) {
-                    tier = 2
                     candidates = candidates.filter { keepsBoardSolvable(it, count) }
                 }
                 val tempting = candidates.firstOrNull { it != solution[count] }
                 if (candidates.size > 1) {
-                    tier = 3
                     candidates = candidates.filter { cell ->
                         visited[cell] = true
                         val survives = survivesForcedMoves(cell, nextAfter(cell, next), count + 1, 8)
@@ -70,9 +65,6 @@ object DifficultyGrader {
                 if (candidates.size != 1 || candidates[0] != solution[count]) {
                     guesses++
                     if (firstGuessTempting == null) firstGuessTempting = tempting
-                } else if (tier == 3) {
-                    planningSteps++
-                    if (firstPlanTempting == null) firstPlanTempting = tempting
                 }
                 head = solution[count]
                 visited[head] = true
@@ -80,11 +72,12 @@ object DifficultyGrader {
                 count++
             }
             val difficulty = when {
-                guesses > 0 || planningSteps >= (total - 1) * 0.15 -> Difficulty.Hard
-                planningSteps > (total - 1) * 0.05 -> Difficulty.Medium
-                else -> Difficulty.Easy
+                guesses >= 5 -> Difficulty.Hard
+                guesses >= 3 -> Difficulty.Medium
+                guesses >= 1 -> Difficulty.Easy
+                else -> null
             }
-            return Result(difficulty, firstGuessTempting ?: firstPlanTempting)
+            return Result(difficulty, firstGuessTempting)
         }
 
         fun legalMoves(head: Int, next: Int, count: Int) = neighbors[head].filter { cell ->
